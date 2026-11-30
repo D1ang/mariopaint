@@ -69,6 +69,9 @@ TIMING_SENSITIVE = set()
 # shows a frame without its picture (letters scenario, after the click at
 # (164,72); $8260 and $8308 native under the ROM's $8000 do not).
 NOT_TIMED = {"018000"}
+# Can wait for frames on a path no checked call took (found by reading the
+# code), so they run as framed intercepts whatever the counts say.
+WAITS_UNSEEN = {"00CB2E", "00CC5B", "00F0A4", "00FEB1", "01D388", "0FC000"}
 
 JUMP_ENTERED = ["008BEB", "009564", "009598", "0095E7",
                 "009760", "009853", "00987B", "0098C3", "0098F8", "009C25", "009DAB", "009DFB",
@@ -238,7 +241,8 @@ def main():
             if ok and addr not in TIMING_SENSITIVE and addr not in NOT_TIMED:
                 # F: it waits for frames, so it runs as a framed intercept.
                 long_ret = kind.get(addr) == "JSL" or addr in LONG_ENTERED
-                verified.append(addr + ("L" if long_ret else "") + ("F" if frames else ""))
+                framed = frames or addr in WAITS_UNSEEN
+                verified.append(addr + ("L" if long_ret else "") + ("F" if framed else ""))
             f.write(f"{addr} {'PASS' if ok else 'FAIL'} calls={calls} mem_fail={mem} reg_fail={reg} mx_fail={mx} "
                     f"skipped={skip} irq={irq} frames={frames} irqdep={irqdep}{first}\n")
     rows = total

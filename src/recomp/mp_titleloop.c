@@ -1060,7 +1060,11 @@ end_demo:
         bus_wram_write16(0x0008, n);
         bus_wram_write16(0x04E2, 0x0000);
         call_jsl(0x01E7C9);
-        func_table_call(0x0082B8);
+        /* JML: the reset never returns here, so in the timed loop the ROM
+         * code carries on. (A nested call would keep the whole game inside
+         * this one frame, on the old untimed frame driver.) */
+        if (recomp_frame_wait_possible()) recomp_set_redirect(0x0082B8);
+        else func_table_call(0x0082B8);
     }
 }
 

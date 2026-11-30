@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run every tour scenario in the default timed mode (k_verified native, as
-the shipped launcher runs) and report scenarios that hang, that end with
+the shipped launcher runs) and report scenarios that hang, where native
+code presents its own frame (OWNFRAME), that end with
 fewer screenshots than the ROM's run, or that show a blank screen where the
 ROM's run shows a picture. Conformance checks routines one call at
 a time; this checks that the native routines together still play.
@@ -27,12 +28,14 @@ def run(rom, name):
     out = os.path.join(canvas_tour.HERE, "..", "scratch", "smoke" + ("_pack" if pack else ""), name)
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out, exist_ok=True)
-    hung = []
+    hung, own = [], []
     real_run = subprocess.run
 
     def limited(args, cwd=None, env=None, **kw):
         try:
-            return real_run(args, cwd=cwd, env=env, capture_output=True, text=True, timeout=LIMIT)
+            r = real_run(args, cwd=cwd, env=env, capture_output=True, text=True, timeout=LIMIT)
+            own.extend(l for l in r.stderr.splitlines() if "presented its own frame" in l)
+            return r
         except subprocess.TimeoutExpired:
             hung.append(True)
             return subprocess.CompletedProcess(args, -9, "", "")
@@ -62,7 +65,7 @@ def run(rom, name):
             if os.path.exists(r) and f not in blank and \
                     Image.open(r).convert("RGB").tobytes() != Image.open(os.path.join(out, f)).convert("RGB").tobytes():
                 blank.append(f)
-    return name, bool(hung), len(shots), want, blank
+    return name, bool(hung), len(shots), want, blank, own
 
 
 def colours(path):
@@ -74,8 +77,11 @@ def main():
     names = sys.argv[2:] or [n for n, v in canvas_tour.SCENARIOS.items() if v is not None]
     bad = 0
     with ThreadPoolExecutor(2) as pool:
-        for name, hung, got, want, blank in pool.map(lambda n: run(rom, n), names):
+        for name, hung, got, want, blank, own in pool.map(lambda n: run(rom, n), names):
             flag = "HANG" if hung else ("SHORT" if got < want else (("DIFF" if os.path.isdir(rom) else "BLANK") if blank else "ok"))
+            if flag == "ok" and own:
+                flag = "OWNFRAME"
+                print(f"{name}: {own[0]}")
             bad += flag != "ok"
             print(f"{name:14s} {flag:5s} {got}/{want} shots" + (f", blank: {' '.join(blank[:4])}" if blank else ""),
                   flush=True)

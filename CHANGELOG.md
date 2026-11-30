@@ -48,6 +48,13 @@ versions follow SemVer once the first one is tagged.
   byte (`--seen-only` for the old, partial pack).
 
 ### Fixed
+- Sound lagged more and more the longer the game ran, and the game (European,
+  50 Hz) ran about 20% too fast (snesrecomp).
+- After the title screen's demo ended, the whole game kept running inside one
+  native call on the old untimed frame driver: `0FC000` now waits as a framed
+  intercept and hands the reset (`JML $0082B8`) back to the ROM. `00F0A4` and
+  `00FEB1` are framed too (they can wait on paths no scenario checks).
+- `tools/timed_smoke.py` fails a scenario where native code presents a frame.
 - Frame waits in the timed loop: a framed native routine now really hands each
   frame to the ROM's frame driver. Until now only conformance.py's check did
   that; in the game the C frame driver presented the frame itself, at the wrong
