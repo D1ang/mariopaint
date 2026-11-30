@@ -42,6 +42,11 @@ versions follow SemVer once the first one is tagged.
   snesrecomp (`recomp_input_set_mouse_cursor_addr`).
 - Root screenshots moved to `docs/screenshots/`.
 
+### Changed
+- The asset pack is complete: what no log has seen read goes into `rest/`, and
+  `tools/extract_assets.py` checks that the pack gives back the ROM byte for
+  byte (`--seen-only` for the old, partial pack).
+
 ### Fixed
 - Frame waits in the timed loop: a framed native routine now really hands each
   frame to the ROM's frame driver. Until now only conformance.py's check did

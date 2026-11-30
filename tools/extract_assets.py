@@ -19,6 +19,11 @@ Output (in --out, never in the repository):
   code/<snes>.bin            the code the game ran (for the emulator, which
                              still runs part of it)
   header/007FB0.bin          the cartridge header and vectors
+  rest/<snes>.bin            every byte no log has seen read, bank by bank,
+                             so that the pack is complete: pictures, sounds
+                             and code the tour scenarios never reach
+                             (--seen-only leaves these out, to find out what
+                             a run needs beyond the logs)
   pack.idx                   for snesrecomp: the launcher can start from
                              the pack (give it this directory, not a ROM)
   manifest.json              per file: kind, SNES address, ROM offset,
@@ -67,6 +72,7 @@ def main():
     ap.add_argument("rom")
     ap.add_argument("--catalog", default=os.path.join(ROOT, "scratch", "romlog", "catalog.json"))
     ap.add_argument("--out", default=os.path.join(ROOT, "scratch", "assets"))
+    ap.add_argument("--seen-only", action="store_true")
     a = ap.parse_args()
 
     rom = open(a.rom, "rb").read()
@@ -111,6 +117,34 @@ def main():
     files.append({"file": "header/007FB0.bin", "kind": "header", "snes": "00FFB0", "rom_offset": 0x7FB0,
                   "length": len(hdr), "target": None, "reader": None, "purpose": None,
                   "sha1": hashlib.sha1(hdr).hexdigest()})
+    if not a.seen_only:
+        have = bytearray(len(rom))
+        for e in files:
+            have[e["rom_offset"]:e["rom_offset"] + e["length"]] = b"\x01" * e["length"]
+        total["rest"] = 0
+        off = have.find(0)
+        while off >= 0:
+            bank_end = (off | 0x7FFF) + 1
+            end = have.find(1, off, bank_end)
+            end = bank_end if end < 0 else end
+            blob = rom[off:end]
+            snes = f"{off >> 15:02X}{0x8000 | off & 0x7FFF:04X}"
+            rel = f"rest/{snes}.bin"
+            os.makedirs(os.path.join(a.out, "rest"), exist_ok=True)
+            with open(os.path.join(a.out, rel), "wb") as f:
+                f.write(blob)
+            files.append({"file": rel, "kind": "rest", "snes": snes, "rom_offset": off, "length": len(blob),
+                          "target": None, "reader": None, "purpose": None,
+                          "sha1": hashlib.sha1(blob).hexdigest()})
+            total["rest"] += len(blob)
+            off = have.find(0, end)
+        # The pack must give back the ROM, byte for byte.
+        image = bytearray(len(rom))
+        for e in files:
+            with open(os.path.join(a.out, e["file"]), "rb") as f:
+                image[e["rom_offset"]:e["rom_offset"] + e["length"]] = f.read()
+        if len(image) != len(rom) or hashlib.sha1(image).hexdigest() != sha:
+            sys.exit("extract_assets: the pack does not give back the ROM")
     # pack.idx: what snesrecomp reads to build the ROM image from the pack.
     with open(os.path.join(a.out, "pack.idx"), "w") as f:
         f.write(f"size {len(rom)}\n")
@@ -119,7 +153,7 @@ def main():
     with open(os.path.join(a.out, "manifest.json"), "w") as f:
         json.dump({"rom_sha1": sha, "files": files}, f, indent=1)
     print(f"extract_assets: {len(files)} files in {a.out}: " +
-          ", ".join(f"{k} {total[k]} bytes" for k in KINDS))
+          ", ".join(f"{k} {n} bytes" for k, n in total.items()))
 
 
 if __name__ == "__main__":
