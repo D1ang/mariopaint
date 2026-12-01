@@ -159,6 +159,10 @@ SCENARIOS = {
     # Save (the robot fills SRAM; START when it is done), then load it back.
     # The text tool (mode bar 32-47): six letters placed in a row, then
     # another letter type from the bottom bar and three more.
+    # Animation setup: the three size levers, the speed lever by the robot
+    # and the path lever; each click plays a sound.
+    "animbars": [MODE_BAR, (80, 212), (118, 170), (60, 8), (100, 8),
+                 (140, 8), (180, 8), (220, 8), (60, 8)],
     # SPECIAL STAMP editor (mode bar 48-63). Hit boxes from $00:DA49/$DA7B:
     # clear x 4-35 y 136-155, save x 192-231 y 48-111, load x 192-231 y 120-175.
     # Save and load warp the pointer into the slot bar (y < 24) and close as
