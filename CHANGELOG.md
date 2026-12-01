@@ -6,6 +6,8 @@ versions follow SemVer once the first one is tagged.
 ## [Unreleased]
 
 ### Added
+- `tools/exec_report.py` and `docs/ROM_REMAINING.md`: which ROM code still runs
+  with the C code on, over the tour, the title screen and random play.
 - `--headless` and `--record out.mp4`: run with no window, audio or pacing, and
   optionally pipe frames to ffmpeg.
 - Needs snesrecomp #1-#5 (headless/record, mouse pointer steering, lockstep
