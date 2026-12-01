@@ -6,6 +6,9 @@ versions follow SemVer once the first one is tagged.
 ## [Unreleased]
 
 ### Added
+- `tools/save_check.py`: saves the same drawing with the C packing and with the
+  ROM's (`MP_ROM_PACK=1`) and compares the battery RAM, which is how $01:EDDB
+  and $01:F03A are checked (conformance.py cannot: interrupts run inside them).
 - `tools/exec_report.py` and `docs/ROM_REMAINING.md`: which ROM code still runs
   with the C code on, over the tour, the title screen and random play.
 - `--headless` and `--record out.mp4`: run with no window, audio or pacing, and
@@ -50,6 +53,10 @@ versions follow SemVer once the first one is tagged.
   byte (`--seen-only` for the old, partial pack).
 
 ### Fixed
+- Saving ran the ROM's packing code ($01:EDDB, $01:F03A), which was 42% of all
+  ROM work left in a save. The C versions give the same bytes (four drawings
+  checked) and now run instead, so saving is quick; the robot's gauge therefore
+  counts down in a flash.
 - Sound lagged more and more the longer the game ran, and the game (European,
   50 Hz) ran about 20% too fast (snesrecomp).
 - After the title screen's demo ended, the whole game kept running inside one

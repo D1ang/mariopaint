@@ -5,6 +5,7 @@
  * path), the pattern editor (state $15), saving and loading (states $08 and
  * $0A) and state $0C, translated from the ROM.
  */
+#include <stdlib.h>
 #include <snesrecomp/cpu_ops.h>
 #include <snesrecomp/func_table.h>
 #include <mp/functions.h>
@@ -68,11 +69,14 @@ static void wait_sound_sent(uint32_t spin, uint32_t sync) {
     CPU_SET_A16(0);
 }
 
-/* A long JSL that runs over many frames while the interrupts animate the
- * screen: the ROM runs it (from the JSL at jsl_pc), as a native body cannot
- * take an interrupt inside itself. */
+/* Packing the drawing ($01:EDDB, $01:F03A) takes the ROM a few seconds, in
+ * which the interrupts animate the robot and count the gauge down. The C
+ * version is done at once, so the animation is short. MP_ROM_PACK=1 hands the
+ * packing back to the ROM (from the JSL at jsl_pc), which is also how the two
+ * are compared (tools/save_check.py). */
 static void rom_jsl(uint32_t routine, uint32_t jsl_pc) {
-    if (!recomp_rom_wait(jsl_pc, jsl_pc + 4)) call_jsl(routine);
+    if (getenv("MP_ROM_PACK") && recomp_rom_wait(jsl_pc, jsl_pc + 4)) return;
+    call_jsl(routine);
 }
 
 static void frames_while_214(void) {
