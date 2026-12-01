@@ -1,3 +1,4 @@
+#include <stdlib.h>
 /*
  * Mario Paint — Recompiled boot chain and system functions.
  *
@@ -818,8 +819,8 @@ void mp_0084D5(void) {
         bus_wram_read8(0x010A), bus_wram_read8(0x010B),
         bus_wram_read8(0x010C), bus_wram_read8(0x011A));
 
-    /* Dump PPU state for debugging */
-    snesrecomp_dump_ppu("ppudump.txt");
+    /* Dump the PPU state when asked: it writes files next to the game. */
+    if (getenv("SNESRECOMP_PPU_DUMP")) snesrecomp_dump_ppu("ppudump.txt");
 
     /* Fall through to main loop */
     mp_00865A();
