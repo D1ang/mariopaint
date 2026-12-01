@@ -1063,7 +1063,7 @@ end_demo:
         /* JML: the reset never returns here, so in the timed loop the ROM
          * code carries on. (A nested call would keep the whole game inside
          * this one frame, on the old untimed frame driver.) */
-        if (recomp_frame_wait_possible()) recomp_set_redirect(0x0082B8);
+        if (recomp_frame_wait_possible() && !recomp_frames_native()) recomp_set_redirect(0x0082B8);
         else func_table_call(0x0082B8);
     }
 }

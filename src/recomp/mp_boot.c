@@ -614,12 +614,10 @@ void mp_0084D5(void) {
      * be zeroed here so BG3 would show through, back when the toolbar was
      * (wrongly) expected on BG3; that wiped the real bar, which lives on BG1. */
 
-    /* Write toolbar icons into BG3 tilemap.
-     * $0012 = icon count (15 = full toolbar). Tile $280 at BG3 base $6000
-     * maps to VRAM $7400 where DATA_038000 toolbar tiles are loaded.
-     * Priority 1, palette 0 — renders on top of BG1/BG2. */
-    bus_wram_write16(0x0012, 0x000F);
-    func_table_call(0x01A30D);
+    /* The toolbar used to be drawn here into BG3 with $01:A30D and $0012 = 15
+     * icons, from the days when the bar was expected on BG3. It lives on BG1,
+     * and $0012 is Gnat Attack's level, which $01:A30D reads as its icon
+     * count: left at 15 it drew the toolbar over the game's own bar. */
 
     /* Queue BG1 + BG3 tilemap DMA */
     func_table_call(0x01DE97);  /* BG1 tilemap DMA */

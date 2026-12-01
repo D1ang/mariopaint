@@ -278,6 +278,7 @@ int main(int argc, char *argv[]) {
      * per vblank, so interpreted they finish instantly with nothing drawn and
      * the screen left mid-fade. The recompiled versions drive a frame per step.
      */
+    recomp_set_frames_native(true);
     recomp_timed_add_intercept(0x018260, false);  /* title loop,  JSR -> RTS */
     recomp_timed_add_intercept(0x01E2CE, true);   /* frame sync,  JSL -> RTL */
     recomp_timed_add_intercept(0x01E794, true);   /* fade in,     JSL -> RTL */

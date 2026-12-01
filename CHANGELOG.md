@@ -57,6 +57,14 @@ versions follow SemVer once the first one is tagged.
   byte (`--seen-only` for the old, partial pack).
 
 ### Fixed
+- Without the emulated CPU (`MP_NATIVE=1`) Gnat Attack did not start and playing
+  an animation hung: those routines ask whether they may wait for a frame, and
+  the answer was no, so they handed the work to a ROM that does not run there.
+  snesrecomp now knows the C code drives the frames.
+- The toolbar was drawn into BG3 by hand in `$00:84D5` with $0012 set to 15
+  icons. $0012 is Gnat Attack's level, and $01:A30D reads it as its icon count,
+  so the toolbar was drawn over the game's own bar. The bar lives on BG1; the
+  hand-written draw is gone.
 - Saving ran the ROM's packing code ($01:EDDB, $01:F03A), which was 42% of all
   ROM work left in a save. The C versions give the same bytes (four drawings
   checked) and now run instead, so saving is quick; the robot's gauge therefore
