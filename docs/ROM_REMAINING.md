@@ -55,6 +55,13 @@ the check but is left out on purpose (conformance.py: NOT_TIMED).
 | $00:BAAB | verified | 5 | 380 | 4 | $00:BB5A |
 | $00:D069 | verified | 2 | 5 | 3 | $00:D194 |
 
+## Routines whose only ROM code is a wait loop
+
+No work, so not counted above, but each needs a wait of its own in C before
+the emulated CPU can go.
+
+$00:A55B, $00:A617, $00:A637, $00:A6F7, $00:A792, $00:A8A8, $00:A8FF, $00:A95D, $00:A9BE, $00:D321, $00:DD97
+
 ## C code that runs without having been checked
 
 Called from a native routine but not itself on the verified list. Its effect

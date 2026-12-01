@@ -238,6 +238,13 @@ def main():
             out.append(f"| {fmt(r)} | {st or '-'} | {n} | {times} | {nr} | {fmt(first)} |")
         out.append("")
 
+    waiting = sorted({owner(a) for a in nat if a in idle} - set(routines))
+    if waiting:
+        out += ["## Routines whose only ROM code is a wait loop", "",
+                "No work, so not counted above, but each needs a wait of its own in C before",
+                "the emulated CPU can go.", "",
+                ", ".join(fmt(a) for a in waiting), ""]
+
     unchecked = count["nat"]["C"]
     out += ["## C code that runs without having been checked", "",
             "Called from a native routine but not itself on the verified list. Its effect",
