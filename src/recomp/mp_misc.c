@@ -1763,7 +1763,9 @@ void mp_00EB7A(void) {
     if (!recomp_rom_wait(0x00EBA1, 0x00EBAD))
         for (int n = 0; n < 24000; n++) {
             bus_write8(g_cpu.DB, 0x2140, 0x01);
-            if (bus_read8(g_cpu.DB, 0x2140) == 0x01 || !recomp_timed_spin(64)) break;
+            if (bus_read8(g_cpu.DB, 0x2140) == 0x01) break;
+            if (!recomp_timed_spin(64)) bus_run_cycles(8);  /* no timed loop: the
+                                        sound CPU still needs the time to answer */
         }
     op_rep(0x20);
     call_jsl(0x01E2F3);

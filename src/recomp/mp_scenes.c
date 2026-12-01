@@ -377,7 +377,8 @@ void mp_019372(void) {
     if (!recomp_rom_wait(0x019573, 0x01957F))
         for (int n = 0; n < 24000; n++) {
             bus_write8(db, 0x2140, 0x01);
-            if (bus_read8(db, 0x2140) == 0x01 || !recomp_timed_spin(64)) break;
+            if (bus_read8(db, 0x2140) == 0x01) break;
+            if (!recomp_timed_spin(64)) bus_run_cycles(8);
         }
     g_cpu.flag_M = false;
     call_jsl(0x01E2F3);

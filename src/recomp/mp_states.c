@@ -257,7 +257,8 @@ void mp_00BAAB(void) {
     if (!recomp_rom_wait(0x00BB5A, 0x00BB66))
         for (int n = 0; n < 24000; n++) {
             W8(0x2140, 0x01);
-            if (R8(0x2140) == 0x01 || !recomp_timed_spin(64)) break;
+            if (R8(0x2140) == 0x01) break;
+            if (!recomp_timed_spin(64)) bus_run_cycles(8);
         }
     op_rep(0x20);
     call_jsl(0x01E2F3);

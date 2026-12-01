@@ -57,6 +57,13 @@ versions follow SemVer once the first one is tagged.
   byte (`--seen-only` for the old, partial pack).
 
 ### Fixed
+- Without the emulated CPU the music mode played the wrong instruments: the
+  three loops that wait for the sound CPU to take a sound bank (the music
+  editor $00:EB7A, the canvas $01:9573, $00:BB5A) gave up at once, because the
+  only way they let time pass needs the timed loop. They now run the sound chip
+  themselves, as the other waiting loops do, so the music bank is loaded before
+  the game goes on. Compared with the ROM over 4604 frames, the instruments the
+  chip plays now match.
 - Without the emulated CPU (`MP_NATIVE=1`) Gnat Attack did not start and playing
   an animation hung: those routines ask whether they may wait for a frame, and
   the answer was no, so they handed the work to a ROM that does not run there.
