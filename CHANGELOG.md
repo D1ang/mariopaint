@@ -6,6 +6,10 @@ versions follow SemVer once the first one is tagged.
 ## [Unreleased]
 
 ### Added
+- `tools/native_check.py` and `docs/NATIVE_MODE.md`: how far `MP_NATIVE=1` gets
+  with no emulated CPU at all. It plays 84 of 86 scenarios to the end without
+  executing a single ROM instruction; Gnat Attack and playing an animation are
+  what still go wrong there.
 - `tools/save_check.py`: saves the same drawing with the C packing and with the
   ROM's (`MP_ROM_PACK=1`) and compares the battery RAM, which is how $01:EDDB
   and $01:F03A are checked (conformance.py cannot: interrupts run inside them).

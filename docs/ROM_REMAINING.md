@@ -8,16 +8,16 @@ none of them made is not.
 
 ## Summary
 
-- Instructions the emulated CPU still runs, wait loops left out: in the middle run **3.3%** of what the genuine ROM needs (lowest 1.6% `tour.musicbar`, highest 41.6% `tour.saveload`; all 24 runs added up 10.9%).
-- Of all instructions it runs with the C code on, 97.5% are wait loops.
-- 18 routines have at least one instruction run from the ROM (1227 instruction addresses).
+- Instructions the emulated CPU still runs, wait loops left out: in the middle run **3.3%** of what the genuine ROM needs (lowest 1.3% `tour.saveload`, highest 4.6% `tour.specialclick`; all 24 runs added up 2.6%).
+- Of all instructions it runs with the C code on, 98.7% are wait loops.
+- 15 routines have at least one instruction run from the ROM (853 instruction addresses).
 
 | Group | Routines | Instruction addresses | Share of remaining ROM work | Why |
 |---|---|---|---|---|
-| C exists, not used: differs or unchecked | 9 | 734 | 50.2% | the ROM runs the whole routine |
+| C exists, not used: differs or unchecked | 9 | 734 | 92.7% | the ROM runs the whole routine |
 | No C version | 0 | 0 | 0.0% | has to be translated |
-| Frame drivers | 3 | 66 | 3.9% | wait for the next frame on the ROM, on purpose |
-| Handed to the ROM by native routines | 6 | 390 | 45.9% | wait loops and long steps the C code gives back, or code jumped into past the entry |
+| Frame drivers | 3 | 66 | 7.3% | wait for the next frame on the ROM, on purpose |
+| Handed to the ROM by native routines | 3 | 16 | 0.0% | wait loops and long steps the C code gives back, or code jumped into past the entry |
 
 ## C exists, not used: differs or unchecked
 
@@ -26,11 +26,11 @@ the check but is left out on purpose (conformance.py: NOT_TIMED).
 
 | Routine | Status | Addresses run | Times run | Runs | First address run |
 |---|---|---|---|---|---|
-| $01:DE2D | failing | 44 | 23846466 | 99 | $01:DE2D |
-| $00:80D4 | untested | 50 | 20266989 | 99 | $00:80D4 |
+| $01:DE2D | failing | 44 | 23846646 | 99 | $01:DE2D |
+| $00:80D4 | untested | 50 | 20289585 | 99 | $00:80D4 |
 | $00:84D5 | failing | 142 | 13253117 | 99 | $00:84D5 |
 | $00:8013 | untested | 62 | 4552979 | 99 | $00:8013 |
-| $00:865A | untested | 14 | 3082150 | 93 | $00:865A |
+| $00:865A | untested | 14 | 3114622 | 93 | $00:865A |
 | $01:9372 | untested | 186 | 204394 | 2 | $01:9372 |
 | $01:8000 | verified | 214 | 118653 | 99 | $01:8000 |
 | $00:8000 | untested | 8 | 792 | 99 | $00:8000 |
@@ -40,7 +40,7 @@ the check but is left out on purpose (conformance.py: NOT_TIMED).
 
 | Routine | Status | Addresses run | Times run | Runs | First address run |
 |---|---|---|---|---|---|
-| $01:E2CE | driver | 12 | 5058100 | 99 | $01:E2CE |
+| $01:E2CE | driver | 12 | 5103302 | 99 | $01:E2CE |
 | $01:E794 | driver | 26 | 36686 | 99 | $01:E794 |
 | $01:E7C9 | driver | 28 | 18816 | 96 | $01:E7C9 |
 
@@ -48,19 +48,16 @@ the check but is left out on purpose (conformance.py: NOT_TIMED).
 
 | Routine | Status | Addresses run | Times run | Runs | First address run |
 |---|---|---|---|---|---|
-| $01:F03A | failing | 223 | 54348155 | 2 | $01:F03A |
-| $01:EDDB | failing | 149 | 5325344 | 3 | $01:EDDB |
 | $01:D388 | verified | 6 | 20020 | 95 | $01:D393 |
 | $00:EB7A | verified | 5 | 665 | 7 | $00:EBA1 |
 | $00:BAAB | verified | 5 | 380 | 4 | $00:BB5A |
-| $00:D069 | verified | 2 | 5 | 3 | $00:D194 |
 
 ## Routines whose only ROM code is a wait loop
 
 No work, so not counted above, but each needs a wait of its own in C before
 the emulated CPU can go.
 
-$00:A55B, $00:A617, $00:A637, $00:A6F7, $00:A792, $00:A8A8, $00:A8FF, $00:A95D, $00:A9BE, $00:D321, $00:DD97
+$00:A55B, $00:A617, $00:A637, $00:A6F7, $00:A792, $00:A8A8, $00:A8FF, $00:A95D, $00:A9BE, $00:D069, $00:D321, $00:DD97
 
 ## C code that runs without having been checked
 
@@ -69,6 +66,8 @@ is checked only as part of the callers that were.
 
 | Routine | Status | Calls |
 |---|---|---|
+| $01:EDDB | failing | 3 |
+| $01:F03A | failing | 3 |
 | $00:EF6E | failing | 2 |
 | $01:8641 | failing | 2 |
 
