@@ -159,6 +159,15 @@ SCENARIOS = {
     # Save (the robot fills SRAM; START when it is done), then load it back.
     # The text tool (mode bar 32-47): six letters placed in a row, then
     # another letter type from the bottom bar and three more.
+    # SPECIAL STAMP editor (mode bar 48-63). Hit boxes from $00:DA49/$DA7B:
+    # clear x 4-35 y 136-155, save x 192-231 y 48-111, load x 192-231 y 120-175.
+    # Save and load warp the pointer into the slot bar (y < 24) and close as
+    # soon as it leaves, so both are a "jump": draw, save to a slot, clear,
+    # load it back.
+    "stampedit": [MODE_BAR, (56, 212), (60, 60), (70, 60), (80, 60), (60, 70),
+                  ("jump", 215, 58, 40, 8), (40, 8), (120, 100),
+                  (20, 145),
+                  ("jump", 215, 130, 40, 8), (40, 8), (120, 100)],
     "text": [MODE_BAR, (40, 212), ("wait", 200)] + [(x, 100) for x in (40, 70, 100, 130, 160, 190)]
     + [(120, 212), (60, 140), (100, 140), (140, 140)],
     "saveload": [(47, 212), ("drag", 40, 60, 200, 150), MODE_BAR, (129, 212), (138, 82), (128, 112),
