@@ -379,6 +379,7 @@ void mp_019372(void) {
             bus_write8(db, 0x2140, 0x01);
             if (bus_read8(db, 0x2140) == 0x01) break;
             if (!recomp_timed_spin(64)) bus_run_cycles(8);
+            snesrecomp_wait_tick();
         }
     g_cpu.flag_M = false;
     call_jsl(0x01E2F3);

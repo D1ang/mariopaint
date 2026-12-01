@@ -34,6 +34,7 @@ extern bool g_quit;
  * machine's clock, otherwise just the APU. */
 static inline void apu_poll_delay(void) {
     if (!recomp_timed_spin(48)) bus_run_cycles(8);
+    snesrecomp_wait_tick();     /* the sound chip gets its time a frame at a time */
 }
 static void apu_wait8(uint8_t v) {
     for (long n = 0; bus_read8(0x00, REG_APUIO0) != v; n++) {

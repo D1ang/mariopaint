@@ -11,6 +11,7 @@
 #include <mp/functions.h>
 #include <mp/calls.h>
 #include <mp/mem.h>
+#include <snesrecomp/snesrecomp.h>
 #include <stdbool.h>
 
 extern bool g_quit;
@@ -259,6 +260,7 @@ void mp_00BAAB(void) {
             W8(0x2140, 0x01);
             if (R8(0x2140) == 0x01) break;
             if (!recomp_timed_spin(64)) bus_run_cycles(8);
+            snesrecomp_wait_tick();
         }
     op_rep(0x20);
     call_jsl(0x01E2F3);

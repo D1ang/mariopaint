@@ -1764,7 +1764,8 @@ void mp_00EB7A(void) {
         for (int n = 0; n < 24000; n++) {
             bus_write8(g_cpu.DB, 0x2140, 0x01);
             if (bus_read8(g_cpu.DB, 0x2140) == 0x01) break;
-            if (!recomp_timed_spin(64)) bus_run_cycles(8);  /* no timed loop: the
+            if (!recomp_timed_spin(64)) bus_run_cycles(8);
+            snesrecomp_wait_tick();  /* no timed loop: the
                                         sound CPU still needs the time to answer */
         }
     op_rep(0x20);
