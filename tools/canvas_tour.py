@@ -157,6 +157,10 @@ SCENARIOS = {
                (135, 212), (200, 212), ("drag", 150, 50, 220, 100), ("wait", 100),
                (135, 212), (40, 212), ("drag", 30, 150, 200, 60), ("wait", 100)],
     # Save (the robot fills SRAM; START when it is done), then load it back.
+    # The text tool (mode bar 32-47): six letters placed in a row, then
+    # another letter type from the bottom bar and three more.
+    "text": [MODE_BAR, (40, 212), ("wait", 200)] + [(x, 100) for x in (40, 70, 100, 130, 160, 190)]
+    + [(120, 212), (60, 140), (100, 140), (140, 140)],
     "saveload": [(47, 212), ("drag", 40, 60, 200, 150), MODE_BAR, (129, 212), (138, 82), (128, 112),
                  (128, 190), ("wait", 2700), (128, 190), (138, 123), (128, 112), (128, 190),
                  ("wait", 2700), (128, 190), (128, 112), (235, 212), (23, 212), (128, 112),

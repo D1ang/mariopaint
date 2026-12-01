@@ -1,3 +1,5 @@
+#include <stdio.h>
+#include <stdlib.h>
 /*
  * Mario Paint — Shape drawing routines and remaining sub-calls.
  *
@@ -518,95 +520,88 @@ do_write:;
  *
  * Receives pen tile row offset via g_cpu.Y (set by B051).
  * ======================================================================== */
+/* $B0E A/$B133/$B179: the edge mask for one tile column, or false when the
+ * column lies outside the drawing area ($19AE..$19B0) and nothing is drawn.
+ * The comparisons are the ROM's BEQ/BMI/BPL on the difference. */
+static bool column_mask(uint16_t x_tile, uint16_t x_left, uint16_t x_right) {
+    uint16_t mask;
+    if (x_tile == x_left) mask = 0x0F0F;
+    else if ((uint16_t)(x_tile - x_left) & 0x8000) return false;
+    else if (x_tile == x_right) mask = 0xF0F0;
+    else if (!((uint16_t)(x_tile - x_right) & 0x8000)) return false;
+    else mask = 0xFFFF;
+    bus_write16(g_cpu.DB, 0x19BE, mask);
+    return true;
+}
+
 void mp_00B0D3(void) {
-    uint16_t y_reg = g_cpu.Y;
-    uint16_t x_draw = bus_wram_read16(0x0086);
-    uint16_t x_bit = x_draw & 0x0007;
+#define DPR(o)     bus_read16(0x00, (uint16_t)(g_cpu.DP + (o)))
+#define DPW(o, v)  bus_write16(0x00, (uint16_t)(g_cpu.DP + (o)), (uint16_t)(v))
+#define DBR(o)     bus_read16(g_cpu.DB, (uint16_t)(o))
+#define DBW(o, v)  bus_write16(g_cpu.DB, (uint16_t)(o), (uint16_t)(v))
+    /* $B0D3: the pen row at Y is merged into the canvas over three tile
+     * columns: the one the pen starts in, the next, and the one its bits
+     * spill into. $B25E shifts the pen for the sub-tile offset, $B23C
+     * fetches its two plane pairs and $B1C2 merges them; each column has
+     * its own column mask ($96) and edge mask ($19BE). Direct page and the
+     * data bank are the ROM's: the canvas pointer and the masks live in
+     * the caller's direct page, the tables and clip bounds in its bank. */
+    uint16_t y_reg = g_cpu.Y;                               /* PHY */
+    uint16_t x_draw = DPR(0x86);
+    uint16_t x_bit = x_draw & 0x0007;                       /* PHX */
 
-    /* === Left tile column === */
-    inner_B25E(y_reg, x_bit);
-    inner_B23C(y_reg);
+    /* A column: shift the pen (when wanted), fetch it, set the column mask
+     * and merge it unless the column lies outside the clip bounds. */
+    uint16_t x_left = DBR(0x19AE), x_right = DBR(0x19B0);
 
-    bus_wram_write16(0x0096, DATA_00B1A2[x_bit]);
-
-    /* Edge masking for left tile */
+    /* --- the pen's own column --- */
+    g_cpu.X = x_bit; g_cpu.Y = y_reg;
+    call_jsr(0x00B25E);
+    g_cpu.Y = y_reg;
+    call_jsr(0x00B23C);
+    DPW(0x96, DBR((uint16_t)(0xB1A2 + (x_bit << 1))));
     uint16_t x_tile = x_draw & 0xFFF8;
-    uint16_t x_left = bus_wram_read16(0x19AE);
-    uint16_t x_right = bus_wram_read16(0x19B0);
-
-    if (x_tile == x_left) {
-        bus_wram_write16(0x19BE, 0x0F0F);
-    } else if ((int16_t)x_tile < (int16_t)x_left) {
-        goto skip_left;
-    } else if (x_tile == x_right) {
-        bus_wram_write16(0x19BE, 0xF0F0);
-    } else if ((int16_t)x_tile > (int16_t)x_right) {
-        goto skip_left;
-    } else {
-        bus_wram_write16(0x19BE, 0xFFFF);
+    if (column_mask(x_tile, x_left, x_right)) {
+        g_cpu.Y = y_reg;
+        call_jsr(0x00B1C2);
     }
-    inner_B1C2(y_reg);
 
-skip_left:;
-    /* Save overflow from left tile */
-    uint16_t overflow_8A = bus_wram_read16(0x008A);
-    uint16_t overflow_8C = bus_wram_read16(0x008C);
-    bus_wram_write16(0x008E, overflow_8A);
-    bus_wram_write16(0x0090, overflow_8C);
-
-    /* === Middle tile column === */
-    uint16_t y_mid = y_reg + 0x0020;
-    inner_B25E(y_mid, x_bit);
-
-    /* OR overflow from left into middle pen mask */
-    bus_wram_write16(0x0092, bus_wram_read16(0x0092) | bus_wram_read16(0x008E));
-    bus_wram_write16(0x0094, bus_wram_read16(0x0094) | bus_wram_read16(0x0090));
-
-    inner_B23C(y_mid);
-
-    bus_wram_write16(0x0096, 0xFFFF);  /* Full mask for middle tile */
-
-    uint16_t x_mid = (x_draw + 0x0008) & 0xFFF8;
-    if (x_mid == x_left) {
-        bus_wram_write16(0x19BE, 0x0F0F);
-    } else if ((int16_t)x_mid < (int16_t)x_left) {
-        goto skip_mid;
-    } else if (x_mid == x_right) {
-        bus_wram_write16(0x19BE, 0xF0F0);
-    } else if ((int16_t)x_mid > (int16_t)x_right) {
-        goto skip_mid;
-    } else {
-        bus_wram_write16(0x19BE, 0xFFFF);
+    /* --- the next column: the bits the shift pushed out join its pen --- */
+    DPW(0x8E, DPR(0x8A));
+    DPW(0x90, DPR(0x8C));
+    uint16_t y_mid = (uint16_t)(y_reg + 0x0020);
+    g_cpu.X = x_bit; g_cpu.Y = y_mid;
+    call_jsr(0x00B25E);
+    DPW(0x92, DPR(0x92) | DPR(0x8E));
+    DPW(0x94, DPR(0x94) | DPR(0x90));
+    g_cpu.Y = y_mid;
+    call_jsr(0x00B23C);
+    DPW(0x96, 0xFFFF);
+    if (column_mask((uint16_t)((x_draw + 0x0008) & 0xFFF8), x_left, x_right)) {
+        g_cpu.Y = y_mid;
+        call_jsr(0x00B1C2);
     }
-    inner_B1C2(y_mid);
 
-skip_mid:;
-    /* === Right tile column (if overflow from middle) === */
-    overflow_8A = bus_wram_read16(0x008A);
-    overflow_8C = bus_wram_read16(0x008C);
-    if ((overflow_8A | overflow_8C) == 0) return;
-
-    bus_wram_write16(0x0092, overflow_8A);
-    bus_wram_write16(0x0094, overflow_8C);
-
-    uint16_t y_right = y_mid + 0x0020;
-    inner_B23C(y_right);
-
-    bus_wram_write16(0x0096, DATA_00B1B2[x_bit]);
-
-    uint16_t x_rt = (x_draw + 0x0010) & 0xFFF8;
-    if (x_rt == x_left) {
-        bus_wram_write16(0x19BE, 0x0F0F);
-    } else if ((int16_t)x_rt < (int16_t)x_left) {
-        return;
-    } else if (x_rt == x_right) {
-        bus_wram_write16(0x19BE, 0xF0F0);
-    } else if ((int16_t)x_rt > (int16_t)x_right) {
-        return;
-    } else {
-        bus_wram_write16(0x19BE, 0xFFFF);
+    /* --- the column the bits spill into, if any --- */
+    uint16_t over_lo = DPR(0x8A), over_hi = DPR(0x8C);
+    if ((over_lo | over_hi) != 0) {
+        DPW(0x92, over_lo);
+        DPW(0x94, over_hi);
+        uint16_t y_right = (uint16_t)(y_mid + 0x0020);
+        g_cpu.Y = y_right;
+        call_jsr(0x00B23C);
+        DPW(0x96, DBR((uint16_t)(0xB1B2 + (x_bit << 1))));
+        if (column_mask((uint16_t)((x_draw + 0x0010) & 0xFFF8), x_left, x_right)) {
+            g_cpu.Y = y_right;
+            call_jsr(0x00B1C2);
+        }
     }
-    inner_B1C2(y_right);
+    g_cpu.X = x_bit;                                        /* PLX */
+    g_cpu.Y = y_reg;                                        /* PLY */
+#undef DPR
+#undef DPW
+#undef DBR
+#undef DBW
 }
 
 /* ========================================================================
