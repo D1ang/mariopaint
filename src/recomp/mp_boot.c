@@ -170,18 +170,27 @@ void mp_008013(void) {
     /* PHY; PLD */
     g_cpu.DP = 0x0000;
 
-    /* Clear WRAM $000A-$1FFE with zeros */
-    {
-        uint8_t *wram = bus_get_wram();
-        /* Compute a checksum of DP $00-$01 (like the original code does with ADC) */
-        uint16_t checksum = 0;
-        for (int i = 0x1FFF; i > 0; i--) {
-            checksum += wram[i];
-        }
-        bus_wram_write16(0x02, checksum);
+    /* $8021: PHY; PLD -- the push itself matters. With the stack at $1FFF
+     * it leaves two zero bytes at $1FFE-$1FFF, which the sum below reads. */
+    bus_wram_write16(0x1FFE, 0x0000);
 
-        /* Zero out $000A-$1FFE */
-        for (uint32_t addr = 0x0008; addr < 0x1FFF; addr += 2) {
+    {
+        /* $8024: LDA $00,X with X from $1FFE down to 1, adding the 16-bit
+         * word at every byte offset, carry chained, A starting at $0080 and
+         * the carry set (XCE swapped the emulation bit into it). The result
+         * is the seed of the random table ($01:E238), so a plain byte sum
+         * gave Gnat Attack a different game than the cartridge plays. */
+        uint8_t *wram = bus_get_wram();
+        uint32_t a = 0x0080, c = 1;
+        for (int x = 0x1FFE; x > 0; x--) {
+            a += (uint32_t)(wram[x] | wram[x + 1] << 8) + c;
+            c = a >> 16;
+            a &= 0xFFFF;
+        }
+        bus_wram_write16(0x02, (uint16_t)a);
+
+        /* $802B: STZ $00,X from $1FFE down to $000A */
+        for (uint32_t addr = 0x000A; addr <= 0x1FFE; addr += 2) {
             bus_wram_write16(addr, 0x0000);
         }
     }
