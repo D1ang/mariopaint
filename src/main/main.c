@@ -30,6 +30,7 @@
  */
 
 #include <snesrecomp/snesrecomp.h>
+#include <snesrecomp/menu_overlay.h>
 #include <snesrecomp/platform.h>
 #include <snesrecomp/cpu_ops.h>
 #include <mp/functions.h>
@@ -209,7 +210,18 @@ int main(int argc, char *argv[]) {
      * their entry through the opcode hook. MP_REALFRAME=1 alone is the ground
      * truth the recomp is validated against.
      */
-    if (!getenv("MP_NATIVE")) {
+    /* Which path runs the game. A test run says so itself (MP_NATIVE,
+     * MP_REALFRAME, MP_TIMED, MP_VALIDATE) and otherwise keeps the timed
+     * loop, which is what the routines are validated against; a window takes
+     * the Engine menu's choice, and that is the translated path by default. */
+    bool native = false;
+    if (getenv("MP_NATIVE")) {
+        native = atoi(getenv("MP_NATIVE")) != 0;
+    } else if (!platform_is_headless() && !getenv("MP_REALFRAME") &&
+               !getenv("MP_TIMED") && !getenv("MP_VALIDATE")) {
+        native = menu_overlay_get_engine_native() != 0;
+    }
+    if (!native) {
         bool real = getenv("MP_REALFRAME") != NULL;
         printf("Mario Paint recomp: %s\n", real ? "real-frame mode (genuine ROM, no native code)"
                                                 : "timed recomp (verified functions native)");
