@@ -215,12 +215,22 @@ int main(int argc, char *argv[]) {
      * loop, which is what the routines are validated against; a window takes
      * the Engine menu's choice, and that is the translated path by default. */
     bool native = false;
+#ifdef SNESRECOMP_NO_EMULATED_CPU
+    /* Built without the emulated 65816: the translated path is the only one. */
+    native = true;
+    if (getenv("MP_REALFRAME") || getenv("MP_TIMED") || getenv("MP_VALIDATE") ||
+        (getenv("MP_NATIVE") && atoi(getenv("MP_NATIVE")) == 0)) {
+        fprintf(stderr, "mp: this build has no emulated 65816, so it only runs "
+                        "the translated path; that setting is ignored.\n");
+    }
+#else
     if (getenv("MP_NATIVE")) {
         native = atoi(getenv("MP_NATIVE")) != 0;
     } else if (!platform_is_headless() && !getenv("MP_REALFRAME") &&
                !getenv("MP_TIMED") && !getenv("MP_VALIDATE")) {
         native = menu_overlay_get_engine_native() != 0;
     }
+#endif
     if (!native) {
         bool real = getenv("MP_REALFRAME") != NULL;
         printf("Mario Paint recomp: %s\n", real ? "real-frame mode (genuine ROM, no native code)"

@@ -14,7 +14,7 @@ scratch/tour[_real]) as NN_x_y.png, plus a .snap (WRAM/VRAM/CGRAM) per shot.
 import os, subprocess, sys, glob, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-EXE = os.path.join(HERE, "..", "build", "Debug", "mp_launcher.exe")
+EXE = os.environ.get("MP_EXE") or os.path.join(HERE, "..", "build", "Debug", "mp_launcher.exe")
 
 # Title: park the cursor on Mario's walking line (y=$0794/2) and click until he's hit.
 TITLE = ["100:@128:@168:0:300"] + [
