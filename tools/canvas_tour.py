@@ -163,6 +163,23 @@ SCENARIOS = {
     # and the path lever; each click plays a sound.
     "animbars": [MODE_BAR, (80, 212), (118, 170), (60, 8), (100, 8),
                  (140, 8), (180, 8), (220, 8), (60, 8)],
+    # Gnat Attack's bonus fly: it enters after ten swats ($7F:05EB),
+    # so the count is set straight to ten and the swatter then chases it
+    # across the field ($01:C43A, $01:C4BC).
+    "gnatbonus": [(235, 212), (216, 212), ("wait", 200), (128, 112), ("wait", 200),
+                  ("poke", "7F05EA=00"), ("poke", "7F05EB=0A"), ("wait", 120),
+                  (60, 100), (100, 100), (140, 100), (180, 100), (220, 100),
+                  (180, 60), (140, 60), (100, 60), (60, 60), ("wait", 200)],
+    # The same bonus fly, but with the swatter left alone, so only the
+    # fly's own course is compared.
+    "gnatbonus2": [(235, 212), (216, 212), ("wait", 200), (128, 112), ("wait", 200),
+                   ("poke", "7F05EA=00"), ("poke", "7F05EB=0A"),
+                   ("wait", 60), ("wait", 60), ("wait", 60), ("wait", 60),
+                   ("wait", 60), ("wait", 60), ("wait", 60), ("wait", 60)],
+    # Forces the bonus state to 2 ($01:DCAF), which has no translated
+    # body: used to check that such a gap is reported.
+    "gnatgap": [(235, 212), (216, 212), ("wait", 200), (128, 112), ("wait", 100),
+                ("poke", "7F0026=02"), ("wait", 120)],
     # SPECIAL STAMP editor (mode bar 48-63). Hit boxes from $00:DA49/$DA7B:
     # clear x 4-35 y 136-155, save x 192-231 y 48-111, load x 192-231 y 120-175.
     # Save and load warp the pointer into the slot bar (y < 24) and close as

@@ -1441,6 +1441,79 @@ void mp_01C3C4(void) {
     if (g_cpu.flag_X) { g_cpu.X &= 0x00FF; g_cpu.Y &= 0x00FF; }
 }
 
+/* ---- $01:C4BC: did the swatter catch the bonus fly? Only while it is
+ * catchable ($002C); the fly's centre ($018B/$020D) has to come within
+ * eight pixels of the fly's box ($0030-$0037). A catch plays the chime,
+ * gives a life back (up to $63), tallies it ($01:A44D) and marks the fly
+ * caught ($0109, $002E), which is what sends the state machine home. */
+void mp_01C4BC(void) {
+    if (GRD(0x002C) == 0) return;
+    uint8_t sx = GRD(0x018B), sy = GRD(0x020D);
+    uint8_t l = GRD(0x0030), r = GRD(0x0032), t = GRD(0x0034), b = GRD(0x0036);
+    uint8_t a = (uint8_t)(sx - 0x08);
+    if (a >= l) {                      /* CMP $0030 / BCC */
+        if (a >= r) return;            /* past the right edge */
+    } else if ((uint8_t)(sx + 0x08) < l) {
+        return;                        /* still left of the box */
+    }
+    a = (uint8_t)(sy - 0x08);
+    if (a >= t) {
+        if (a >= b) return;
+    } else if ((uint8_t)(sy + 0x08) < t) {
+        return;
+    }
+    uint8_t p = cpu_get_p();
+    op_rep(0x30);
+    CPU_SET_A16(0x0001);
+    call_jsl(0x01D328);                               /* the catch chime */
+    if (G16(0x0018) < 0x0063) bus_write16(g_cpu.DB, 0x0018, (uint16_t)(G16(0x0018) + 1));
+    call_jsr(0x01A44D);
+    op_sep(0x30);
+    GWR(0x0109, (uint8_t)(GRD(0x0109) + 1));
+    GWR(0x002E, 0x01);
+    cpu_set_p(p);
+}
+
+/* ---- $01:C43A: bonus state 1, the fly crossing the screen. While it is
+ * still flying ($0042) its course ($0311) is nudged, but only at the ends of
+ * its turn timer ($028F): just under $10 one way, from $70 the other, and in
+ * between it keeps its line. Near either edge of the field ($018B under 8 or
+ * from $F8) it is turned around outright. Then it moves ($01:BC7B) and the
+ * swatter is tested against it. It goes away -- state back to 0 -- once it
+ * has left to the right ($020D between $E8 and $F0) or has been caught
+ * ($0109); otherwise its wings are drawn from the script at $01:C4B7. */
+void mp_01C43A(void) {
+    uint8_t p = cpu_get_p();
+    op_sep(0x30);
+    if (GRD(0x0042) != 0) {
+        uint8_t v = GRD(0x028F);
+        if (v < 0x10) {                               /* $C447: just turned */
+            GWR(0x0311, (uint8_t)((rnd() & 0x03) + 1));
+        } else if (v >= 0x70) {                       /* $C44B: long on course */
+            GWR(0x0311, (uint8_t)((rnd() & 0x03) - 4));
+        }                                             /* in between: let it fly */
+        uint8_t x = GRD(0x018B);
+        if (x < 0x08) {                               /* against the left edge */
+            GWR(0x028F, 0x30);
+            GWR(0x0311, 0xFF);
+        } else if (x >= 0xF8) {                       /* against the right edge */
+            GWR(0x028F, 0x50);
+            GWR(0x0311, 0x01);
+        }
+        g_cpu.X = 0x40;
+        call_jsr(0x01BC7B);                           /* move it */
+    }
+    call_jsr(0x01C4BC);                               /* and see if it is hit */
+    uint8_t y = GRD(0x020D);
+    if ((y >= 0xE8 && y < 0xF0) || GRD(0x0109) != 0) {
+        GWR(0x0026, 0x00);                            /* gone: back to state 0 */
+    } else {
+        gnat_anim(0x40, 0x01C4B6);                    /* its wings */
+    }
+    cpu_set_p(p);
+    if (g_cpu.flag_X) { g_cpu.X &= 0x00FF; g_cpu.Y &= 0x00FF; }
+}
+
 /* Handlers of the two state machines that have a C version here, and may
  * run it: the play frame only while every gnat kind on screen has a
  * verified routine (the later kinds are not reached by the tour yet). */
@@ -1451,7 +1524,7 @@ static bool phase_native(uint16_t h) {
             if (bus_read8(g_cpu.DB, (uint16_t)(0x05A5 + k)) && !recomp_timed_trusted(kind[k])) return false;
         return true;
     }
-    return h == 0xC012 || h == 0xAF14 || h == 0xC3C4 ||
+    return h == 0xC012 || h == 0xAF14 || h == 0xC3C4 || h == 0xC43A ||
            h == 0xB0CA || h == 0xB153 || h == 0xB17B || h == 0xB27D || h == 0xB3FA || h == 0xB481 || h == 0xB4F4;
 }
 /* $A60E ($0026, table $01:A615) and $A5F3 ($0024, table $01:A5FA) dispatch
@@ -2469,6 +2542,8 @@ void mp_register_gnat(void) {
     func_table_register(0x01AF14, mp_01AF14);
     func_table_register(0x01AFDB, mp_01AFDB);
     func_table_register(0x01C3C4, mp_01C3C4);
+    func_table_register(0x01C43A, mp_01C43A);
+    func_table_register(0x01C4BC, mp_01C4BC);
     func_table_register(0x01A60E, mp_01A60E);
     func_table_register(0x01A5F3, mp_01A5F3);
     func_table_register(0x01A505, mp_01A505);
