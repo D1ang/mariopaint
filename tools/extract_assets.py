@@ -17,7 +17,13 @@ Output (in --out, never in the repository):
                              grouped by what the reading code does with it
   native/<snes>.bin          data read only by the translated C code
   code/<snes>.bin            the code the game ran (for the emulator, which
-                             still runs part of it)
+                             still runs part of it); --no-code leaves these
+                             out and the pack holds no CPU code of the game
+                             that any run has executed. The handful of bytes
+                             inside that code the translated C reads as data
+                             (letter shapes, a few constants) are listed in
+                             tools/code_reads.txt, measured by
+                             tools/pack_check.py, and go to native/ instead.
   header/007FB0.bin          the cartridge header and vectors
   rest/<snes>.bin            every byte no log has seen read, bank by bank,
                              so that the pack is complete: pictures, sounds
@@ -73,6 +79,10 @@ def main():
     ap.add_argument("--catalog", default=os.path.join(ROOT, "scratch", "romlog", "catalog.json"))
     ap.add_argument("--out", default=os.path.join(ROOT, "scratch", "assets"))
     ap.add_argument("--seen-only", action="store_true")
+    ap.add_argument("--no-code", action="store_true",
+                    help="leave the game's executed code out of the pack")
+    ap.add_argument("--code-reads", default=os.path.join(HERE, "code_reads.txt"),
+                    help="ranges inside the code the translated C reads as data")
     a = ap.parse_args()
 
     rom = open(a.rom, "rb").read()
@@ -83,9 +93,12 @@ def main():
     if cat.get("rom_size") not in (None, len(rom)):
         sys.exit("extract_assets: the catalogue is for a ROM of another size")
 
-    files, total = [], {k: 0 for k in KINDS}
+    files, total, dropped = [], {k: 0 for k in KINDS}, []
     for r in cat["regions"]:
         if r["kind"] not in KINDS:
+            continue
+        if a.no_code and r["kind"] == "code":
+            dropped.append((r["offset"], r["length"]))
             continue
         off, length, snes = r["offset"], r["length"], r["snes"]
         if r["kind"] == "apu" and 0 < int(snes, 16) & 0x7FFF <= 2:
@@ -117,10 +130,44 @@ def main():
     files.append({"file": "header/007FB0.bin", "kind": "header", "snes": "00FFB0", "rom_offset": 0x7FB0,
                   "length": len(hdr), "target": None, "reader": None, "purpose": None,
                   "sha1": hashlib.sha1(hdr).hexdigest()})
+    if a.no_code:
+        # Bytes the translated C reads from inside the code: data the
+        # assembler put between the instructions. Everything else of the
+        # dropped code stays out of the pack for good.
+        gaps = bytearray(len(rom))
+        for off, length in dropped:
+            gaps[off:off + length] = b"\x01" * length
+        for e in files:
+            gaps[e["rom_offset"]:e["rom_offset"] + e["length"]] = b"\x00" * e["length"]
+        for line in open(a.code_reads):
+            line = line.split("#")[0].split()
+            if not line:
+                continue
+            off, length = int(line[0], 16), int(line[1])
+            while length:                      # only the part no other file has
+                if not gaps[off]:
+                    off, length = off + 1, length - 1
+                    continue
+                n = 0
+                while n < length and gaps[off + n]:
+                    n += 1
+                blob = rom[off:off + n]
+                snes = f"{off >> 15:02X}{0x8000 | off & 0x7FFF:04X}"
+                rel = f"native/{snes}.bin"
+                os.makedirs(os.path.join(a.out, "native"), exist_ok=True)
+                open(os.path.join(a.out, rel), "wb").write(blob)
+                files.append({"file": rel, "kind": "native", "snes": snes, "rom_offset": off,
+                              "length": n, "target": None, "reader": None, "purpose": None,
+                              "sha1": hashlib.sha1(blob).hexdigest()})
+                total["native"] += n
+                off, length = off + n, length - n
+
     if not a.seen_only:
         have = bytearray(len(rom))
         for e in files:
             have[e["rom_offset"]:e["rom_offset"] + e["length"]] = b"\x01" * e["length"]
+        for off, length in dropped:        # out on purpose, not "not seen yet"
+            have[off:off + length] = b"\x01" * length
         total["rest"] = 0
         off = have.find(0)
         while off >= 0:
@@ -143,7 +190,10 @@ def main():
         for e in files:
             with open(os.path.join(a.out, e["file"]), "rb") as f:
                 image[e["rom_offset"]:e["rom_offset"] + e["length"]] = f.read()
-        if len(image) != len(rom) or hashlib.sha1(image).hexdigest() != sha:
+        if a.no_code:
+            kept = sum(1 for off, length in dropped for _ in range(length))
+            print(f"extract_assets: {kept} bytes of executed code left out of the pack")
+        elif len(image) != len(rom) or hashlib.sha1(image).hexdigest() != sha:
             sys.exit("extract_assets: the pack does not give back the ROM")
     # pack.idx: what snesrecomp reads to build the ROM image from the pack.
     with open(os.path.join(a.out, "pack.idx"), "w") as f:

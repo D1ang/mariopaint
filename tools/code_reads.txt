@@ -1,0 +1,23 @@
+# Bytes inside the game's executed code that the translated C reads as data.
+#
+# Measured by tools/pack_check.py: play every tour scenario in the fully-C
+# build against a pack without code/ and list what it still reads, then keep
+# what falls inside a code region. Two sorts: constants the assembler left
+# between the instructions (the multiplier at $00:F93E/$00:F948 that the
+# paint can reads), and the first bytes of a routine, which the emulator's
+# dispatcher looks at before handing the call to C and then throws away.
+#
+# Everything else the C reads lives in data/, native/ or rest/ already.
+#
+# <ROM offset> <length>   (tools/extract_assets.py --no-code puts these in native/)
+000000 1
+00078F 1
+0024AD 1
+004225 1
+005E8E 1
+0060D4 6
+0067D9 1
+00793E 2
+007948 2
+0085A3 1
+00A617 4

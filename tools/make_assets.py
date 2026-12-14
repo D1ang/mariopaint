@@ -2,7 +2,7 @@
 """One command from your ROM to images and sounds.
 
   python3 tools/make_assets.py ROM [--out scratch/assets] [--zip assets.zip]
-                                   [--skip-logs]
+                                   [--skip-logs] [--no-code]
 
 1. plays every tour scenario on the genuine ROM (the launcher with
    MP_REALFRAME, as conformance.py's oracle runs) and as the launcher plays
@@ -47,6 +47,9 @@ def main():
     ap.add_argument("--exe")
     ap.add_argument("--skip-logs", action="store_true")
     ap.add_argument("--jobs", type=int, default=2)
+    ap.add_argument("--no-code", action="store_true",
+                    help="leave the game's executed code out of the pack "
+                         "(tools/extract_assets.py --no-code)")
     a = ap.parse_args()
     rom = os.path.abspath(a.rom)
     logdir = os.path.join(ROOT, "scratch", "romlog")
@@ -78,7 +81,8 @@ def main():
     step("building the ROM catalogue")
     subprocess.run([py, os.path.join(HERE, "rom_catalog.py")] + logs, check=True)
     step("extracting the asset pack")
-    subprocess.run([py, os.path.join(HERE, "extract_assets.py"), rom, "--out", a.out], check=True)
+    subprocess.run([py, os.path.join(HERE, "extract_assets.py"), rom, "--out", a.out]
+                   + (["--no-code"] if a.no_code else []), check=True)
     step("converting to PNG and WAV")
     subprocess.run([py, os.path.join(HERE, "convert_assets.py"), "--pack", a.out, "--logs", logdir], check=True)
 
