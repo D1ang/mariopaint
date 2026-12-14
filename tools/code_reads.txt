@@ -7,6 +7,13 @@
 # paint can reads), and the first bytes of a routine, which the emulator's
 # dispatcher looks at before handing the call to C and then throws away.
 #
+# A third sort: a table whose last entry runs into the routine behind it.
+# The note game on the title screen reads its sounds with LDA $87EC,X for
+# X up to $0C, one step at a time, so the words overlap byte by byte and
+# the last one takes its high byte from $01:87F9 -- the first byte of the
+# routine that starts there. The game uses the low byte, but the pack has
+# to hand over the same word as the ROM.
+#
 # Everything else the C reads lives in data/, native/ or rest/ already.
 #
 # <ROM offset> <length>   (tools/extract_assets.py --no-code puts these in native/)
@@ -21,3 +28,4 @@
 007948 2
 0085A3 1
 00A617 4
+0087F9 1
