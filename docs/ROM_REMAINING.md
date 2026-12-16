@@ -96,8 +96,24 @@ What it is not:
 - not a one-frame phase difference: the shot one frame before or after in
   the normal build is not the strict build's shot either.
 
-Where to look next: a frame-by-frame comparison of WRAM and OAM between the
-two builds on this scenario, to find the first frame where the two part
-ways. Everything else the two builds do is identical -- all 92 scenarios
-run on both, and the only difference by design is that one has no emulated
-CPU and so cannot fall back to the interpreter.
+What the frame-by-frame comparison showed (SNESRECOMP_STATE_LOG, new in
+romlog.c: a fingerprint of WRAM, the sprite table and VRAM per frame):
+
+- Every frame differs, from frame 0, so it starts at boot and not in the
+  animation.
+- At the first shot only 61 bytes of WRAM and 7 bytes of VRAM differ. Most
+  of the 61 are the stack; the rest are title-screen variables, among them
+  $020B, the note counter of the note game. The 7 VRAM bytes are one tile
+  row.
+- A few frames in, nearly all of WRAM differs, and the difference shrinks
+  as the game initialises. That is the two builds being at different points
+  of the boot sequence at the same frame number: a phase difference in the
+  boot, not garbage in the picture.
+- Two malloc bugs came out of the hunt and are fixed: ppu_init left the
+  pixel buffer unwritten, and snes_init took the 128 KiB of WRAM with
+  malloc, so the machine began on whatever the heap held. WRAM now starts
+  at 0x55 as snes_reset(hard) leaves it. Neither fix closed the gap.
+
+Where to look next: align the two runs on boot progress instead of on
+frame number -- log the first call of each boot routine with its frame --
+and find which step one build reaches a frame earlier than the other.
