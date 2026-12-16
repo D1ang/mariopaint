@@ -16,6 +16,9 @@ by snesrecomp's romlog.c), and writes next to the pack:
                           (BRR decoded, 16-bit mono at 32 kHz, played once
                           up to the loop point and the loop once more)
   aram/<snes>.bin         the sound CPU's memory as each upload set leaves it
+  png/picture_<snes>.png  the drawings the game ships with (the four
+                          colouring pages), as 256x192 pictures
+  png/tool_<snes>.png     the graphics of the tools, as tile sheets
   converted.json          what was made from which file, and how
 
 The bits per pixel and the sample directory come from the logs; a block the
@@ -106,6 +109,19 @@ def decode_tile(data, at, bpp):
                 if b & (0x80 >> x):
                     px[y * 8 + x] |= 1 << plane
     return px
+
+
+def canvas_png(path, data, palette):
+    """One drawing from the game: 768 4bpp tiles laid out 32 across, which
+    is the 256x192 screen of the paint canvas plus the tool bar under it."""
+    rows = [bytearray(256 * 3) for _ in range(192)]
+    for t in range(min(768, len(data) // 32)):
+        px = decode_tile(data, t * 32, 4)
+        tx, ty = (t % 32) * 8, (t // 32) * 8
+        for i, v in enumerate(px):
+            at = (tx + i % 8) * 3
+            rows[ty + i // 8][at:at + 3] = bytes(palette[v])
+    write_png_rgb(path, 256, 192, rows)
 
 
 def tiles_png(path, data, bpp):
@@ -216,6 +232,8 @@ def main():
     for sub in ("png", "wav", "aram"):
         os.makedirs(os.path.join(a.pack, sub), exist_ok=True)
     done = []
+    canvas_palette = []
+    pictures = []
     for f in man["files"]:
         data = open(os.path.join(a.pack, f["file"]), "rb").read()
         if f["kind"] == "vram":
@@ -237,6 +255,20 @@ def main():
             json.dump(["#%02X%02X%02X" % c for c in cols],
                       open(os.path.join(a.pack, "palettes.json"), "w"))
             done.append({"from": f["file"], "to": "png/palettes.png", "colours": len(cols)})
+            if len(cols) >= 16 and not canvas_palette:
+                canvas_palette.extend(cols[:16])
+        elif f["kind"] == "data" and len(data) == 24576:
+            pictures.append((f["file"], f["snes"], data))
+        elif (f["kind"] == "data" and f["file"].startswith("data/tool/")
+              and len(data) >= 64 and len(data) % 32 == 0):
+            # The tool switch ($00:A25B/$A22D) copies the graphics of each
+            # tool. Shape is certain, colour is not: no palette comes with
+            # them, so the sheet is written in the grey ramp of the tile
+            # values, same as a VRAM sheet.
+            out = os.path.join("png", f"tool_{f['snes']}.png")
+            n = tiles_png(os.path.join(a.pack, out), data, 4)
+            done.append({"from": f["file"], "to": out, "bpp": 4, "tiles": n,
+                         "guessed": True, "colours": "none, grey by tile value"})
         elif f["kind"] == "apu":
             aram, blocks, start = upload_to_aram(data)
             open(os.path.join(a.pack, "aram", f"{f['snes']}.bin"), "wb").write(aram)
@@ -254,10 +286,17 @@ def main():
             done.append({"from": f["file"], "to": wdir, "upload_blocks": blocks,
                          "start": None if start is None else f"{start:04X}", "samples": made,
                          "directory": [f"{d:04X}" for d in dirs]})
+    for file, snes, data in pictures:
+        if len(canvas_palette) < 16:
+            break
+        out = os.path.join("png", f"picture_{snes}.png")
+        canvas_png(os.path.join(a.pack, out), data, canvas_palette)
+        done.append({"from": file, "to": out, "canvas": "256x192", "bpp": 4})
     json.dump(done, open(os.path.join(a.pack, "converted.json"), "w"), indent=1)
     g = sum(1 for d in done if d.get("tiles") is not None)
     print(f"convert_assets: {g} tile sheets ({sum(1 for d in done if d.get('guessed'))} with guessed bpp), "
-          f"palettes, {sum(d.get('samples', 0) for d in done)} samples from "
+          f"palettes, {sum(1 for d in done if 'canvas' in d)} drawings, "
+          f"{sum(d.get('samples', 0) for d in done)} samples from "
           f"{sum(1 for d in done if 'samples' in d)} sound sets -> {a.pack}")
 
 
