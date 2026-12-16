@@ -1003,9 +1003,23 @@ void mp_00B046(void) {
  * ($04E2 = 0), just returns. If active, plays back recorded input.
  * ======================================================================== */
 void mp_0FC000(void) {
-    /* JMP ($C009,X) on $04E2: state 0 returns, state 1 plays. */
-    if (bus_wram_read16(0x04E2) == 0) return;
+    /* JMP ($C009,X) on $04E2: the three entries of the table at $0F:C009.
+     * Entry 2 points at $0F:A96B, which is empty: that state never comes. */
+    uint16_t state = bus_wram_read16(0x04E2);
+    tail_jmp(0x0F0000u | bus_read16(0x0F, (uint16_t)(0xC009 + (uint16_t)(state << 1))));
+}
 
+/* ---- $0F:C00D: demo state 0, the demo is off. The ROM returns at once
+ * (RTL), so there is nothing to do. */
+void mp_0FC00D(void) {
+}
+
+/* ========================================================================
+ * $0F:C03D - demo state 1: play back the recorded input
+ *
+ * Called from the dispatch above every frame while a demo runs.
+ * ======================================================================== */
+void mp_0FC03D(void) {
     /* Any real mouse input ends the demo. */
     if ((bus_wram_read16(0x04C6) | bus_wram_read16(0x04C8) | bus_wram_read16(0x04CA)) != 0)
         goto end_demo;
@@ -1140,6 +1154,8 @@ void mp_register_titleloop(void) {
     func_table_register(0x018CB7, mp_018CB7);
     func_table_register(0x018CBF, mp_018CBF);
     func_table_register(0x0FC000, mp_0FC000);
+    func_table_register(0x0FC00D, mp_0FC00D);
+    func_table_register(0x0FC03D, mp_0FC03D);
     func_table_register(0x0FC00E, mp_0FC00E);
     func_table_register(0x008BEB, mp_008BEB);
     func_table_register(0x008B44, mp_008B44);

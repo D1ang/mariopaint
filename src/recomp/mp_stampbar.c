@@ -234,22 +234,34 @@ static void stamp_page_tiles(void) {
     call_jsl(0x01E2CE);
 }
 
-/* ---- $01:D409: show stamp page $0997 (table at $01:D411: every entry
- * sets the page, its offset $40 * page, redraws $D56D/$D597 and loads the
- * graphics). */
-void mp_01D409(void) {
+/* ---- $01:D4BB, $D4CC, $D4E3, $D4FA, $D511, $D528, $D53F, $D556: the
+ * eight stamp pages, one entry each. A page sets its number ($0997) and
+ * its offset in the stamp sheet ($40 per page, $0999), redraws the pen
+ * ($D56D, $D597) and loads the page's tiles ($D421). $D4BB writes its
+ * zeroes with STZ; the other seven load the number and the offset. */
+static void stamp_page(uint16_t page) {
     uint8_t db = g_cpu.DB;
-    uint16_t k = bus_read16(db, 0x0997);
-    uint16_t h = bus_read16(0x01, (uint16_t)(0xD411 + (uint16_t)(k << 1)));
-    if (k >= 8 || h != (uint16_t)(0xD4BB + (k ? 0x11 + 0x17 * (k - 1) : 0))) {   /* not one of the eight */
-        tail_jmp(0x010000u | h);
-        return;
-    }
-    bus_write16(db, 0x0997, k);
-    bus_write16(db, 0x0999, (uint16_t)(k << 6));
+    bus_write16(db, 0x0997, page);
+    bus_write16(db, 0x0999, (uint16_t)(page << 6));
     call_jsl(0x01D56D);
     call_jsl(0x01D597);
     stamp_page_tiles();
+}
+
+void mp_01D4BB(void) { stamp_page(0); }
+void mp_01D4CC(void) { stamp_page(1); }
+void mp_01D4E3(void) { stamp_page(2); }
+void mp_01D4FA(void) { stamp_page(3); }
+void mp_01D511(void) { stamp_page(4); }
+void mp_01D528(void) { stamp_page(5); }
+void mp_01D53F(void) { stamp_page(6); }
+void mp_01D556(void) { stamp_page(7); }
+
+/* ---- $01:D409: show the stamp page in $0997, by jumping to its entry in
+ * the table at $01:D411. */
+void mp_01D409(void) {
+    uint16_t k = bus_read16(g_cpu.DB, 0x0997);
+    tail_jmp(0x010000u | bus_read16(0x01, (uint16_t)(0xD411 + (uint16_t)(k << 1))));
 }
 
 /* ---- $01:D3BA: the stamp page arrows (left/right button = page -/+, 4 or
@@ -284,6 +296,14 @@ void mp_01D3AB(void) {
 
 void mp_register_stampbar(void) {
     func_table_register(0x01D409, mp_01D409);
+    func_table_register(0x01D4BB, mp_01D4BB);
+    func_table_register(0x01D4CC, mp_01D4CC);
+    func_table_register(0x01D4E3, mp_01D4E3);
+    func_table_register(0x01D4FA, mp_01D4FA);
+    func_table_register(0x01D511, mp_01D511);
+    func_table_register(0x01D528, mp_01D528);
+    func_table_register(0x01D53F, mp_01D53F);
+    func_table_register(0x01D556, mp_01D556);
     func_table_register(0x01D3BA, mp_01D3BA);
     func_table_register(0x01D3AB, mp_01D3AB);
 
