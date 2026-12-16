@@ -651,31 +651,88 @@ static void pen_rotate(uint16_t src, uint16_t dst, uint16_t table, bool msb_firs
     }
 }
 
-/* What A holds on return matters: $B66C returns it, and $96E1 passes it on
- * to $B6F4 as that routine's input. Modes 0/4/5 end with PLA x2/x3, leaving
- * the source pointer; the others end with TSC; ADC #$10; TCS, leaving the
- * stack pointer as it is at the RTL (= S on entry from a JSL). */
-static void pen_tile_transform(uint16_t src, uint16_t dst) {
-    uint16_t entry_s = g_cpu.S;
-    uint16_t mode = bus_wram_read16(0x1992) ? 0 : bus_wram_read16(0x0997);
-    uint16_t a = entry_s;
-    g_cpu.X = (uint16_t)(mode << 1);                            /* ASL; TAX */
-    switch (mode) {
-    case 0: pen_copy(src, dst); a = src; g_cpu.Y = 0xFFFE; break;
-    case 1: pen_mirror_lr(src, dst); g_cpu.Y = 0x00FF; break;
-    case 2: pen_mirror_ud(src, dst); g_cpu.Y = 0x000E; break;
-    case 3: pen_mirror_lr(src, PEN_SCRATCH); pen_mirror_ud(PEN_SCRATCH, dst); g_cpu.Y = 0x000E; break;
-    case 4: pen_rotate(src, dst, 0xD6E0, true); a = src; g_cpu.Y = 0xFFFE; break;
-    case 5: pen_rotate(src, dst, 0xD727, false); a = src; g_cpu.Y = 0xFFFE; break;
-    case 6: pen_rotate(src, PEN_SCRATCH, 0xD6E0, true); pen_mirror_ud(PEN_SCRATCH, dst); g_cpu.Y = 0x000E; break;
-    case 7: pen_rotate(src, PEN_SCRATCH, 0xD727, false); pen_mirror_ud(PEN_SCRATCH, dst); g_cpu.Y = 0x000E; break;
-    default: break;   /* the ROM would jump through bytes past its table */
-    }
+/* The eight modes, each on its own ROM address. The caller pushes the
+ * source and then the destination and jumps through the table at $01:D5B1;
+ * the mode takes the two words off the stack itself and returns.
+ *
+ * What A holds on return matters: $B66C returns it, and $96E1 passes it on
+ * to $B6F4 as that routine's input. Modes 0/4/5 end with PLA x2/x3, so A
+ * holds the source pointer; the others end with TSC; ADC #$10; TCS, so A
+ * holds the stack pointer as it is at the RTL. */
+static void pen_args(uint16_t *src, uint16_t *dst) {
+    *dst = bus_read16(0x00, (uint16_t)(g_cpu.S + 1));
+    *src = bus_read16(0x00, (uint16_t)(g_cpu.S + 3));
+    g_cpu.S = (uint16_t)(g_cpu.S + 4);
+}
+
+static void pen_done(uint16_t a, uint16_t y) {
     g_cpu.flag_M = false;   /* every mode returns with 16-bit A/X/Y (REP #$30) */
     g_cpu.flag_X = false;
+    g_cpu.Y = y;
     CPU_SET_A16(a);
     cpu_update_nz16(a);
     g_cpu.flag_C = false;
+}
+
+void mp_01D5C1(void) {                                   /* 0: straight copy */
+    uint16_t src, dst; pen_args(&src, &dst);
+    pen_copy(src, dst);
+    pen_done(src, 0xFFFE);
+}
+
+void mp_01D5CF(void) {                                   /* 1: mirror left-right */
+    uint16_t src, dst; pen_args(&src, &dst);
+    pen_mirror_lr(src, dst);
+    pen_done(g_cpu.S, 0x00FF);
+}
+
+void mp_01D625(void) {                                   /* 2: mirror up-down */
+    uint16_t src, dst; pen_args(&src, &dst);
+    pen_mirror_ud(src, dst);
+    pen_done(g_cpu.S, 0x000E);
+}
+
+void mp_01D68B(void) {                                   /* 3: 1, then 2 */
+    uint16_t src, dst; pen_args(&src, &dst);
+    pen_mirror_lr(src, PEN_SCRATCH);
+    pen_mirror_ud(PEN_SCRATCH, dst);
+    pen_done(g_cpu.S, 0x000E);
+}
+
+void mp_01D6A1(void) {                                   /* 4: quarter turn */
+    uint16_t src, dst; pen_args(&src, &dst);
+    pen_rotate(src, dst, 0xD6E0, true);
+    pen_done(src, 0xFFFE);
+}
+
+void mp_01D6E8(void) {                                   /* 5: the other turn */
+    uint16_t src, dst; pen_args(&src, &dst);
+    pen_rotate(src, dst, 0xD727, false);
+    pen_done(src, 0xFFFE);
+}
+
+void mp_01D72F(void) {                                   /* 6: 4, then 2 */
+    uint16_t src, dst; pen_args(&src, &dst);
+    pen_rotate(src, PEN_SCRATCH, 0xD6E0, true);
+    pen_mirror_ud(PEN_SCRATCH, dst);
+    pen_done(g_cpu.S, 0x000E);
+}
+
+void mp_01D745(void) {                                   /* 7: 5, then 2 */
+    uint16_t src, dst; pen_args(&src, &dst);
+    pen_rotate(src, PEN_SCRATCH, 0xD727, false);
+    pen_mirror_ud(PEN_SCRATCH, dst);
+    pen_done(g_cpu.S, 0x000E);
+}
+
+/* $D597/$D56D pick the mode ($0997, or 0 while $1992 is set), push the two
+ * pen pointers and jump through the table at $01:D5B1. */
+static void pen_tile_transform(uint16_t src, uint16_t dst) {
+    uint16_t mode = bus_wram_read16(0x1992) ? 0 : bus_wram_read16(0x0997);
+    g_cpu.X = (uint16_t)(mode << 1);                            /* ASL; TAX */
+    push_a16(src);
+    push_a16(dst);
+    tail_jmp(0x010000u | bus_read16(0x01, (uint16_t)(0xD5B1 + (uint16_t)(mode << 1))));
 }
 
 /* ========================================================================
@@ -1051,5 +1108,13 @@ void mp_register_tools(void) {
     func_table_register(0x00A363, mp_00A363);
     func_table_register(0x00F921, mp_00F921);
     func_table_register(0x01D56D, mp_01D56D);
+    func_table_register(0x01D5C1, mp_01D5C1);
+    func_table_register(0x01D5CF, mp_01D5CF);
+    func_table_register(0x01D625, mp_01D625);
+    func_table_register(0x01D68B, mp_01D68B);
+    func_table_register(0x01D6A1, mp_01D6A1);
+    func_table_register(0x01D6E8, mp_01D6E8);
+    func_table_register(0x01D72F, mp_01D72F);
+    func_table_register(0x01D745, mp_01D745);
     func_table_register(0x01D597, mp_01D597);
 }
