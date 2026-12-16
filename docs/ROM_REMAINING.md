@@ -76,20 +76,28 @@ is checked only as part of the callers that were.
 | Routine | Calls |
 |---|---|
 
-## Open thread: two registrations that are never called change the picture
+## Open thread: the build without the 65816 draws `animation` differently
 
-The COP vector ($00:80AE, a bare RTI) and the IRQ handler ($00:80AF) were
-written in C and registered. Neither is ever called -- a print in both
-bodies stays silent through a whole scenario -- yet with **both**
-registered the build without the emulated 65816 draws 5 of the 10
-`animation` shots differently from the normal build. With either one alone,
-or with two unrelated dummy addresses registered instead, every shot is
-identical again, and the build is deterministic (two runs agree shot for
-shot). The two addresses land in neighbouring slots of the function table's
-linear probing ($0FFF mask: $0AE and $0AF), next to the slot of $01:D0AD.
+On the `animation` scenario the build without the emulated 65816 differs
+from the normal build in the fully-C path: 5 of the 10 shots. It is small
+and local -- 76 pixels in a 12x12 box, which is the cursor, and 540 pixels
+spread wider in a later shot -- and it is deterministic: two runs of either
+build agree shot for shot.
 
-The translation was taken out again: an unexplained change in the picture
-is not worth two handlers the game never enters. What it points at is a
-defect somewhere else -- the function table, or something that depends on
-the order of registrations -- and that is worth its own hunt before these
-two go back in.
+What it is not:
+- not my COP/IRQ translation. That is what the first hunt blamed, wrongly:
+  the same 5 of 10 come out of a clean tree, and the binaries that
+  "proved" the registration guilty turned out not to have the
+  registrations in them at all.
+- not uninitialised memory. Valgrind did find a real one (ppu_init took
+  the Ppu with malloc and left pixelBuffer unwritten, which snesrecomp_init
+  reads straight away) and that is fixed; the run is now clean, and the
+  five shots still differ.
+- not a one-frame phase difference: the shot one frame before or after in
+  the normal build is not the strict build's shot either.
+
+Where to look next: a frame-by-frame comparison of WRAM and OAM between the
+two builds on this scenario, to find the first frame where the two part
+ways. Everything else the two builds do is identical -- all 92 scenarios
+run on both, and the only difference by design is that one has no emulated
+CPU and so cannot fall back to the interpreter.
