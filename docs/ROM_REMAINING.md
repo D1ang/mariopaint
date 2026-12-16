@@ -75,3 +75,21 @@ is checked only as part of the callers that were.
 
 | Routine | Calls |
 |---|---|
+
+## Open thread: two registrations that are never called change the picture
+
+The COP vector ($00:80AE, a bare RTI) and the IRQ handler ($00:80AF) were
+written in C and registered. Neither is ever called -- a print in both
+bodies stays silent through a whole scenario -- yet with **both**
+registered the build without the emulated 65816 draws 5 of the 10
+`animation` shots differently from the normal build. With either one alone,
+or with two unrelated dummy addresses registered instead, every shot is
+identical again, and the build is deterministic (two runs agree shot for
+shot). The two addresses land in neighbouring slots of the function table's
+linear probing ($0FFF mask: $0AE and $0AF), next to the slot of $01:D0AD.
+
+The translation was taken out again: an unexplained change in the picture
+is not worth two handlers the game never enters. What it points at is a
+defect somewhere else -- the function table, or something that depends on
+the order of registrations -- and that is worth its own hunt before these
+two go back in.
