@@ -36,6 +36,8 @@ void mp_00837D(void);  /* Graphics & display setup */
 void mp_00849D(void);  /* VRAM clearing */
 void mp_0084AF(void);  /* OAM initialization */
 void mp_0084D5(void);  /* Main application init */
+void mp_0080AE(void);  /* COP vector */
+void mp_0080AF(void);  /* IRQ handler */
 void mp_0080D4(void);  /* NMI handler */
 void mp_00865A(void);  /* Main loop */
 
@@ -838,6 +840,41 @@ void mp_0084D5(void) {
 /* ========================================================================
  * $00:80D4 — NMI Handler (VBlank Interrupt)
  * ======================================================================== */
+/* ========================================================================
+ * $00:80AE - COP vector
+ *
+ * The game never uses COP, so the vector holds a bare RTI.
+ * ======================================================================== */
+void mp_0080AE(void) {
+}
+
+/* ========================================================================
+ * $00:80AF - IRQ handler
+ *
+ * Saves the registers, puts the direct page at 0 and the data bank at the
+ * program bank, then reads $4211 (TIMEUP), which is what acknowledges the
+ * interrupt. With bit 7 set the IRQ is ours and the handler the game left
+ * in $00:017E runs (JML [$017E], a 24-bit pointer); it returns to $80CB
+ * and falls into the restore. With no handler the read is all that
+ * happens. The game leaves $017E empty, so the body below never runs; the
+ * vector is translated because the hardware can still take it.
+ * ======================================================================== */
+void mp_0080AF(void) {
+    uint8_t saved_db = g_cpu.DB;
+    uint16_t saved_dp = g_cpu.DP;
+    g_cpu.DP = 0x0000;              /* PEA $0000; PLD */
+    g_cpu.DB = 0x00;                /* PHK; PLB      */
+    uint8_t timeup = bus_read8(0x00, 0x4211);
+    if (timeup & 0x80) {
+        uint32_t handler = (uint32_t)bus_wram_read16(0x017E)
+                         | ((uint32_t)bus_wram_read8(0x0180) << 16);
+        func_table_call(handler);
+    }
+    g_cpu.DB = saved_db;            /* PLD; PLB at the end of the handler */
+    g_cpu.DP = saved_dp;
+    op_rep(0x30);                   /* REP #$30 before the pulls */
+}
+
 void mp_0080D4(void) {
     /* The NMI handler saves all registers, sets DP=0, DB=0 */
     /* (register save/restore handled by the frame loop) */
@@ -987,6 +1024,8 @@ void mp_register_all(void) {
     func_table_register(0x00849D, mp_00849D);
     func_table_register(0x0084AF, mp_0084AF);
     func_table_register(0x0084D5, mp_0084D5);
+    func_table_register(0x0080AE, mp_0080AE);
+    func_table_register(0x0080AF, mp_0080AF);
     func_table_register(0x0080D4, mp_0080D4);
     func_table_register(0x00865A, mp_00865A);
 

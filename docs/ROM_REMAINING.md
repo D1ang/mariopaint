@@ -117,3 +117,30 @@ romlog.c: a fingerprint of WRAM, the sprite table and VRAM per frame):
 Where to look next: align the two runs on boot progress instead of on
 frame number -- log the first call of each boot routine with its frame --
 and find which step one build reaches a frame earlier than the other.
+
+## The todo list, judged on evidence
+
+`tools/todo_triage.py` walks every todo row of PROGRESS.md and says what it
+is, from three pieces of evidence: the catalogue of code the game has
+actually executed, the jump instructions decoded out of that code, and the
+runtime check that the build without the emulated 65816 stops on a call to
+an address with no C version.
+
+Of the 45 the list started with, 20 were real and are translated: the eight
+stamp pages, the eight pen transforms, the two demo handlers, and the COP
+and IRQ vectors. The 25 that are left are not work:
+
+| verdict | count | what it is |
+|---|---:|---|
+| los | 20 | not an instruction boundary in executed code: data, or the middle of an instruction |
+| label | 3 | a branch target inside a routine that is translated already |
+| RAM | 2 | $00:05AD and $00:1010, below $8000 and so not in the cartridge |
+
+The two RAM entries are real calls -- the ROM contains `JSR $05AD`, so the
+game copies code into RAM -- but they are never taken: all 92 scenarios run
+on the build without the emulated 65816 without a single exit(3), and so
+did a long session of play.
+
+One trap worth recording: a byte search for `20 xx yy` finds those bytes
+across instruction boundaries as well, which gave $00:F000 23 callers that
+do not exist. Only jumps read out of a decoded instruction stream count.
