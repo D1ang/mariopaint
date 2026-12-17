@@ -14,7 +14,17 @@ scratch/tour[_real]) as NN_x_y.png, plus a .snap (WRAM/VRAM/CGRAM) per shot.
 import os, subprocess, sys, glob, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-EXE = os.environ.get("MP_EXE") or os.path.join(HERE, "..", "build", "Debug", "mp_launcher.exe")
+DEFAULT_EXE = os.path.join(HERE, "..", "build", "Debug", "mp_launcher.exe")
+
+
+def exe_path():
+    """The launcher to run, read per call and not once at import.
+
+    MP_EXE used to be read into a module constant here. Setting it after
+    `import canvas_tour` then did nothing, and a script that switched builds
+    that way quietly measured the same binary twice -- which is how a DMA
+    change came out "1448 of 1448 identical" against itself."""
+    return os.environ.get("MP_EXE") or DEFAULT_EXE
 
 # Title: park the cursor on Mario's walking line (y=$0794/2) and click until he's hit.
 TITLE = ["100:@128:@168:0:300"] + [
@@ -450,7 +460,7 @@ def run(rom, points, out, real=False, extra_env=None, title=True):
     if real:
         env["MP_REALFRAME"] = "1"
     env.update(extra_env or {})
-    r = subprocess.run([os.path.abspath(EXE), "--headless", os.path.abspath(rom)],
+    r = subprocess.run([os.path.abspath(exe_path()), "--headless", os.path.abspath(rom)],
                        cwd=out, env=env, capture_output=True, text=True)
     with open(os.path.join(out, "run.log"), "w") as f:
         f.write(r.stdout + r.stderr)

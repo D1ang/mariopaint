@@ -76,47 +76,30 @@ is checked only as part of the callers that were.
 | Routine | Calls |
 |---|---|
 
-## Open thread: the build without the 65816 draws `animation` differently
+## Closed: the build without the 65816 does not draw differently
 
-On the `animation` scenario the build without the emulated 65816 differs
-from the normal build in the fully-C path: 5 of the 10 shots. It is small
-and local -- 76 pixels in a 12x12 box, which is the cursor, and 540 pixels
-spread wider in a later shot -- and it is deterministic: two runs of either
-build agree shot for shot.
+For two days this looked like a defect: the build without the emulated
+65816 seemed to differ from the normal one on 701 of the 1448 tour shots,
+the whole title screen among them. It does not. `tools/canvas_tour.py` read
+MP_EXE into a module constant at import time, so every script that set
+`os.environ["MP_EXE"]` *after* `import canvas_tour` quietly ran the default
+build instead. What those comparisons actually measured was the normal build
+with MP_NATIVE against the normal build without it -- the translated frame
+driver against the timed loop, a difference the project has known about from
+the start.
 
-What it is not:
-- not my COP/IRQ translation. That is what the first hunt blamed, wrongly:
-  the same 5 of 10 come out of a clean tree, and the binaries that
-  "proved" the registration guilty turned out not to have the
-  registrations in them at all.
-- not uninitialised memory. Valgrind did find a real one (ppu_init took
-  the Ppu with malloc and left pixelBuffer unwritten, which snesrecomp_init
-  reads straight away) and that is fixed; the run is now clean, and the
-  five shots still differ.
-- not a one-frame phase difference: the shot one frame before or after in
-  the normal build is not the strict build's shot either.
+Measured properly, with MP_EXE set before the import, the three builds draw
+the title screen identically: 22 of 22 shots, normal + MP_NATIVE against the
+build without the 65816 and against the build without its DMA as well.
 
-What the frame-by-frame comparison showed (SNESRECOMP_STATE_LOG, new in
-romlog.c: a fingerprint of WRAM, the sprite table and VRAM per frame):
+canvas_tour now reads MP_EXE per run, so the trap is closed.
 
-- Every frame differs, from frame 0, so it starts at boot and not in the
-  animation.
-- At the first shot only 61 bytes of WRAM and 7 bytes of VRAM differ. Most
-  of the 61 are the stack; the rest are title-screen variables, among them
-  $020B, the note counter of the note game. The 7 VRAM bytes are one tile
-  row.
-- A few frames in, nearly all of WRAM differs, and the difference shrinks
-  as the game initialises. That is the two builds being at different points
-  of the boot sequence at the same frame number: a phase difference in the
-  boot, not garbage in the picture.
-- Two malloc bugs came out of the hunt and are fixed: ppu_init left the
-  pixel buffer unwritten, and snes_init took the 128 KiB of WRAM with
-  malloc, so the machine began on whatever the heap held. WRAM now starts
-  at 0x55 as snes_reset(hard) leaves it. Neither fix closed the gap.
-
-Where to look next: align the two runs on boot progress instead of on
-frame number -- log the first call of each boot routine with its frame --
-and find which step one build reaches a frame earlier than the other.
+Two things came out of the wrong hunt that were worth having anyway: three
+uninitialised-memory bugs of the same family, each a struct taken with
+malloc whose reset is never reached at startup -- ppu_init (the pixel
+buffer, which snesrecomp_init reads before a line is drawn), snes_init (the
+128 KiB of WRAM) and dma_init (the DMA registers). Valgrind named the
+first; the other two came out of comparing memory between runs.
 
 ## The todo list, judged on evidence
 
