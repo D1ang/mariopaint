@@ -214,6 +214,25 @@ int main(int argc, char *argv[]) {
      * MP_REALFRAME, MP_TIMED, MP_VALIDATE) and otherwise keeps the timed
      * loop, which is what the routines are validated against; a window takes
      * the Engine menu's choice, and that is the translated path by default. */
+    /* What this program is, so the shared overlay shows the menus that
+     * belong to it. Without this every game gets the kart's menu bar:
+     * Multiplayer, a second player, and a link to the kart's repository.
+     * Mario Paint has one mouse in port 1 and no multiplayer at all, and
+     * in the build without the emulated 65816 there is no engine to pick. */
+    {
+        static const MenuHost host = {
+            "https://github.com/D1ang/mariopaint",
+            1,      /* players */
+            0,      /* multiplayer */
+#ifdef SNESRECOMP_NO_EMULATED_CPU
+            0,      /* no emulated CPU: the Engine menu would do nothing */
+#else
+            1,
+#endif
+        };
+        menu_overlay_set_host(&host);
+    }
+
     bool native = false;
 #ifdef SNESRECOMP_NO_EMULATED_CPU
     /* Built without the emulated 65816: the translated path is the only one. */
