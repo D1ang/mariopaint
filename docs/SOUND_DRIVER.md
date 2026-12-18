@@ -1,0 +1,117 @@
+# The sound driver
+
+The music and the sound effects are not played by the cartridge. The game
+uploads a program into the sound chip's own 64 KiB at boot and from then on
+only sends it short commands through four bytes of letterbox. That program
+is the sound driver, and it is the second piece of this game that has to
+come across into C -- the first was the 65816 in the cartridge.
+
+It is written for the SPC700, a processor of its own with its own memory,
+and it is not in the ROM in any readable form: it has to be read out of the
+chip's memory after boot (`SNESRECOMP_ARAM_DUMP` writes a dump).
+
+## Where it sits
+
+The driver occupies `$0500-$14xx` and `$1900-$27xx`. In the scenarios of
+the tour it executes 1895 distinct instructions, plus 32 in the chip's own
+boot ROM at `$FFC0`, which is not ours and does not need translating. Of the
+49 addresses that are called as a routine, **29 are translated**; the other
+20 are the work that remains. The 36 addresses that are jumped to are
+nearly all labels inside routines that are already done.
+
+Echo and pitch modulation are provably never switched on, and noise only on
+voice 7 -- which is why `src/dsp_native.c` can leave the echo unit out.
+
+## How a routine comes across
+
+Each routine is written into `ext/snesrecomp/src/spc_driver.c` and
+registered at the bottom of that file. The chip then hands it its own
+address and runs the C instead (`g_spcRecompHook` in LakeSnes' `spc.c`).
+Three things decide whether it was done right, and none of them is
+listening to it.
+
+**The semantics come from the chip, not from a manual.** What each
+instruction does to the registers and the flags is read off LakeSnes'
+`spc.c` -- `spc_adc`, `spc_sbc`, `spc_cmp`, `MUL`, `MOVW` and the rest --
+and mirrored. SBC and CMP work by adding the complement, so carry comes out
+the way it does; stores read their destination before writing it; `POP`
+leaves the flags alone and `MOV X,A` does not. The direct page is page 0 or
+page 1 depending on the P flag, which `dp()` carries, and a direct-page
+word wraps inside its page, which `read_dp16()` carries.
+
+**A routine has to charge the chip the time its instructions cost.** Every
+read, write and idle of the chip is one cycle, and the mixer runs off that
+same clock: a routine that does its work in less time leaves the chip early
+and the samples come out at other moments. The very first routine
+translated here drifted exactly that way. The cost is measured rather than
+looked up -- `SNESRECOMP_SPC_CYCLES` writes the real cost of every
+instruction at every address -- and `spc_finish(n)` pays the difference at
+the end. Where a routine has two paths, each path has its own number.
+
+**Writes to the chip's registers go on the cycle the chip makes them.**
+For plain RAM only the total counts, but `$00F2` and `$00F3` are the mixer
+and it reads them on its own clock, so a write that lands a few cycles
+early can fall on the other side of a sample. `spc_at(n)` holds the clock
+until n cycles of the routine have passed, so the access that follows is
+cycle n+1. A store reads its destination first, which is one cycle before
+the write.
+
+## The boundary rule
+
+`apu_runCycles()` runs **whole instructions** of the sound chip: the main
+processor gets its turn only where one instruction ends and the next
+begins. A translated routine counts as one instruction, however long it is.
+
+For a routine that only touches RAM that costs nothing. For a routine that
+talks to the other processor it is the difference between right and wrong.
+`$063B` is the handshake: it reads the port at `$00F4+X` twice and only
+believes the value when both reads agree, because the other processor can
+write it in between. Translated as one routine of 56 cycles there is no "in
+between" -- the two reads always agree and a check the driver was written
+to perform can never fail. It changed the music from sample 512082 onward,
+and `SNESRECOMP_APU_PORTS` showed why: one call that retried in the chip's
+own run did not retry here and answered `$01` where the chip answered `$00`,
+fourteen cycles early.
+
+So where a routine talks to the other processor, its instruction boundaries
+stay boundaries: it is registered in pieces, one per boundary that matters,
+and each piece ends by handing the chip the next address.
+`spc_func_register_part()` keeps the pieces together under the address the
+routine starts at, so `SNESRECOMP_SPC_ONLY` still names one routine.
+
+## Checking a batch
+
+1. `ext/snesrecomp/tools/disasm_spc700.py` reads the routine out of the
+   memory dump. `--verify` walks it from every address the chip really
+   executed and catches a wrong instruction length at once.
+2. The cost of each instruction comes from `SNESRECOMP_SPC_CYCLES`.
+3. `tools/audio_capture.py <scenario> <out.raw>` records the samples the
+   chip makes during one scenario, and `tools/audio_check.py` holds that
+   recording against the one from before.
+4. When something differs, `SNESRECOMP_SPC_ONLY=<addresses>` registers only
+   part of the batch, which halves the suspects per run.
+
+The five scenarios used as the oracle are `music`, `letters`, `gnat`,
+`title` and `animation`.
+
+`audio_check.py` separates two things that look alike. Sound that drifts
+differs from some sample onward. Two runs can also be identical over every
+sample they share and still differ by one in length: a translated routine
+pays its padding at the end of the routine rather than spread through it,
+so the clock can be a few cycles out *within* a routine while the total
+over a run matches exactly, and a run cut off at a fixed frame can then
+hold one more sample in its last drain. `animation` shows that and nothing
+else.
+
+## Diagnostics
+
+| Variable | What it writes |
+|---|---|
+| `SNESRECOMP_ARAM_DUMP` | the sound chip's 64 KiB, to read the driver out of |
+| `SNESRECOMP_SPC_MAP` | every address the chip executed |
+| `SNESRECOMP_SPC_CYCLES` | what each instruction cost, per address |
+| `SNESRECOMP_SPC_FUNCS` | how often each translated routine ran, and the chip's clock |
+| `SNESRECOMP_SPC_ONLY` | register only these routines |
+| `SNESRECOMP_SPC_WHEN` | `<pc>:<file>` -- the clock and registers at one address, translated or not |
+| `SNESRECOMP_APU_PORTS` | every answer the chip puts on a port, with the clock beside it |
+| `SNESRECOMP_AUDIO_DUMP` | the samples themselves |
