@@ -58,7 +58,7 @@ the write.
 
 ## The boundary rule
 
-`apu_runCycles()` runs **whole instructions** of the sound chip: the main
+`apu_runCycles()` -- in `src/apu_native.c` -- runs **whole instructions** of the sound chip: the main
 processor gets its turn only where one instruction ends and the next
 begins. A translated routine counts as one instruction, however long it is.
 

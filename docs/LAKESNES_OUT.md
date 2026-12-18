@@ -23,7 +23,7 @@ controllers and mixer:
 | `spc.c` | 1738 | the sound chip's processor | driver translated routine by routine, 38 of 49 |
 | `snes.c` | 594 | the machine: bus, cycle and line timing, interrupts, the catch-up between the two processors | to write |
 | `statehandler.c` | 258 | writing the machine's state out | to write |
-| `apu.c` | 228 | the sound chip's shell: three timers, four ports, the clock | to write |
+| ~~`apu.c`~~ | ~~228~~ | the sound chip's shell: three timers, four ports, the clock | **replaced** by `src/apu_native.c` |
 | ~~`cart.c`~~ | ~~368~~ | the mapper, for every cartridge type there is | **replaced** by `src/cart_native.c` |
 | ~~`snes_other.c`~~ | ~~346~~ | loading a rom, the input setters, the state calls | **replaced** by `src/rom_native.c` |
 | ~~`dsp1.c`~~ | ~~1430~~ | the DSP-1 coprocessor | **gone**: not in this cartridge |
@@ -61,8 +61,22 @@ cannot simply be rewritten: writing our own would be emulation again. It
 goes only when the whole driver is translated, which is what
 `docs/SOUND_DRIVER.md` tracks.
 
-**The machine in between.** `apu.c` is small and well understood by now --
-three timers, four ports and a clock. `statehandler.c` has one real
+**The machine in between.** `apu.c` went next, and measuring what the
+driver asks of it was worth more than the file itself. Over the music,
+letters and gnat scenarios it reads timer 0's counter 4505969 times -- that
+counter is the driver's heartbeat -- and writes the mixer's two registers
+877140 times and the four ports 400268 times. Timer 1 and timer 2 are never
+switched on, the two free bytes at $F8/$F9 are never touched, and neither is
+the test register at $F0. All three timers are implemented anyway, because
+they cost ten lines, but a second timer coming on now says so once, since
+that would mean the measurement was wrong.
+
+That table also settled a thing that had looked odd: the reads of the
+write-only registers match their writes exactly. They are not the driver
+asking anything -- a store on this processor reads its destination before
+writing it, so every write to a write-only register drags a read along.
+
+`statehandler.c` has one real
 requirement: F5 and F8 write a state to `smk_state.sav` and read it back, so
 a state saved by one build has to load in the next. Within a single run it
 is also what the harness that checks translated routines against the chip
