@@ -1,0 +1,81 @@
+# Getting LakeSnes out
+
+The picture, the DMA, the controllers and the sound mixer are this
+project's own code, and the 65816 in the cartridge is translated C. What is
+still borrowed is the vendored emulator the project started against,
+LakeSnes, and the point of this document is to get rid of it: what is left,
+in what order it goes, and why that order.
+
+The switches that already did this for other units are the pattern. Each is
+`SNESRECOMP_EMULATED_<unit>`, each defaults to ON so the vendored version
+can still be built and held against ours, and OFF puts our file in its
+place. Nothing is replaced until the same two oracles say the result has not
+changed: the 1448 screenshots of the tour, and the sample streams of the
+five sound scenarios.
+
+## What is still LakeSnes
+
+In the build that ships -- no emulated 65816, our own DMA, picture,
+controllers and mixer:
+
+| file | lines | what it is | state |
+|---|---|---|---|
+| `spc.c` | 1738 | the sound chip's processor | driver translated routine by routine, 38 of 49 |
+| `snes.c` | 594 | the machine: bus, cycle and line timing, interrupts, the catch-up between the two processors | to write |
+| `statehandler.c` | 258 | writing the machine's state out | to write, byte for byte |
+| `apu.c` | 228 | the sound chip's shell: three timers, four ports, the clock | to write |
+| ~~`cart.c`~~ | ~~368~~ | the mapper, for every cartridge type there is | **replaced** by `src/cart_native.c` |
+| ~~`snes_other.c`~~ | ~~346~~ | loading a rom, the input setters, the state calls | **replaced** by `src/rom_native.c` |
+| ~~`dsp1.c`~~ | ~~1430~~ | the DSP-1 coprocessor | **gone**: not in this cartridge |
+| ~~`gsu.c`~~ | ~~1474~~ | the SuperFX | **gone**: not in this cartridge |
+
+## The order, and why
+
+**The cartridge first, because it was the cheapest ground.** Nearly half of
+what was left -- 2904 lines, 101 functions -- emulated a SuperFX and a
+DSP-1 that this cartridge does not contain. They were in the program
+because the mapper branched on cartridge types, and our own bus still had
+three SuperFX entry points that nothing had ever called. Mario Paint is a
+plain LoROM cartridge of 1 MiB with 32 KiB of battery-backed RAM, so that is
+what `cart_native.c` maps and nothing else; a cartridge of another type is
+reported rather than guessed at. The one call `snes.c` still makes into the
+DSP-1 is answered by a function that says so, because a cartridge type that
+cannot occur should not be served quietly.
+
+`rom_native.c` went with it. LakeSnes reads the header at six possible
+places and scores each on a dozen guesses, because it does not know what it
+is being handed; this program does, so the header is read where it is and
+checked -- LoROM, a checksum that is its own complement, a reset vector
+inside the rom, no coprocessor -- and anything else is refused with the
+reason.
+
+One difference from the vendored mapper was left in on purpose. Its write
+path tested `bank > 0xF0` where its read path tested `bank >= 0xF0`, so
+writes to bank `$F0` went nowhere. The hardware maps that bank like the
+others, and ours does. It cannot show: the game only ever reaches its
+battery-backed RAM through bank `$70`, which was measured rather than
+assumed.
+
+**The sound chip's processor last**, because it is the one piece that
+cannot simply be rewritten: writing our own would be emulation again. It
+goes only when the whole driver is translated, which is what
+`docs/SOUND_DRIVER.md` tracks.
+
+**The machine in between.** `apu.c` is small and well understood by now --
+three timers, four ports and a clock. `statehandler.c` has to keep writing
+exactly the bytes it writes today, because netplay hands a state to the
+other side and the harness that checks translated routines against the chip
+saves one before every routine it tries. `snes.c` is the delicate one: the
+line and frame timing, and the catch-up between the two processors that the
+boundary rule in `docs/SOUND_DRIVER.md` depends on.
+
+## What this step was checked against
+
+Both builds, differing only in the switch:
+
+- 76 of 76 screenshots the same over six scenarios, four of which start
+  from a saved picture and so are the only ones that touch the cartridge's
+  battery-backed RAM at all.
+- The five sound scenarios unchanged.
+- The program is 100464 bytes smaller, and of the 101 functions of the two
+  coprocessors exactly one is left: the refusal.
