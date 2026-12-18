@@ -22,7 +22,7 @@ controllers and mixer:
 |---|---|---|---|
 | `spc.c` | 1738 | the sound chip's processor | driver translated routine by routine, 38 of 49 |
 | `snes.c` | 594 | the machine: bus, cycle and line timing, interrupts, the catch-up between the two processors | to write |
-| `statehandler.c` | 258 | writing the machine's state out | to write |
+| ~~`statehandler.c`~~ | ~~258~~ | writing the machine's state out | **replaced** by `src/state_native.c` |
 | ~~`apu.c`~~ | ~~228~~ | the sound chip's shell: three timers, four ports, the clock | **replaced** by `src/apu_native.c` |
 | ~~`cart.c`~~ | ~~368~~ | the mapper, for every cartridge type there is | **replaced** by `src/cart_native.c` |
 | ~~`snes_other.c`~~ | ~~346~~ | loading a rom, the input setters, the state calls | **replaced** by `src/rom_native.c` |
@@ -76,12 +76,31 @@ write-only registers match their writes exactly. They are not the driver
 asking anything -- a store on this processor reads its destination before
 writing it, so every write to a write-only register drags a read along.
 
-`statehandler.c` has one real
+`statehandler.c` went with it. It has one real
 requirement: F5 and F8 write a state to `smk_state.sav` and read it back, so
 a state saved by one build has to load in the next. Within a single run it
 is also what the harness that checks translated routines against the chip
-leans on -- it saves a state before every routine it tries. `snes.c` is the
-delicate one: the line and frame timing, and the catch-up between the two
+leans on -- it saves a state before every routine it tries.
+
+A state has no table of contents. Every part of the machine hands its
+variables over in order and they land one after another, least significant
+byte first, so the order the machine is walked in *is* the format. Moving a
+single byte would make every state ever saved unreadable, and quietly --
+and nothing checked that. `tools/state_probe.c` does now: it lays every kind
+of value the writer handles down and prints the bytes, so the same program
+built against either writer has to produce the same file. It does, 307322
+bytes of it, and every value comes back as it went in.
+
+Three things in ours differ, none of them in the bytes. `sh_handleFloats`
+is gone, because nothing ever called it and it read a float out of a byte
+array through a cast, which is not something a compiler has to allow.
+`sh_handleDoubles` stays -- the machine keeps the sound chip's catch-up in
+one -- but copies the bytes instead of casting them. And reading past the
+end of a state used to return zeroes behind a comment saying it should
+never happen; now it says so, because a truncated state that loads quietly
+is worse than one that refuses.
+
+`snes.c` is the delicate one: the line and frame timing, and the catch-up between the two
 processors that the boundary rule in `docs/SOUND_DRIVER.md` depends on.
 
 ## Netplay
