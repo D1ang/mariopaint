@@ -15,8 +15,8 @@ chip's memory after boot (`SNESRECOMP_ARAM_DUMP` writes a dump).
 The driver occupies `$0500-$14xx` and `$1900-$27xx`. In the scenarios of
 the tour it executes 1895 distinct instructions, plus 32 in the chip's own
 boot ROM at `$FFC0`, which is not ours and does not need translating. Of the
-49 addresses that are called as a routine, **29 are translated**; the other
-20 are the work that remains. The 36 addresses that are jumped to are
+49 addresses that are called as a routine, **38 are translated**; the other
+11 are the work that remains. The 36 addresses that are jumped to are
 nearly all labels inside routines that are already done.
 
 Echo and pitch modulation are provably never switched on, and noise only on
@@ -93,6 +93,18 @@ routine starts at, so `SNESRECOMP_SPC_ONLY` still names one routine.
 
 The five scenarios used as the oracle are `music`, `letters`, `gnat`,
 `title` and `animation`.
+
+Identical sound only proves something about code that ran, so
+`SNESRECOMP_SPC_FUNCS` is read along with it: it counts every translated
+routine over a run. Of the 45 registered entry points, 44 are reached by at
+least one of the five scenarios, several hundreds of thousands of times.
+The exception is `$0933`, which is only ever called from a path that none
+of them take -- its code does run, but as part of `$0931`, which walks into
+it, so the entry point itself stays untouched. Beyond that, four routines
+have a side that no scenario takes: `$1395`, `$23CB` and `$13C6` each have
+a cold branch, `$0B42` is never reached past its second branch, and the
+same holds for one branch each in `$093E`, `$0AEA` and `$0B85`. Those are
+translated from the code and say so where they stand.
 
 `audio_check.py` separates two things that look alike. Sound that drifts
 differs from some sample onward. Two runs can also be identical over every
