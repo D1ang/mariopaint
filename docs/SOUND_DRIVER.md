@@ -15,8 +15,8 @@ chip's memory after boot (`SNESRECOMP_ARAM_DUMP` writes a dump).
 The driver occupies `$0500-$14xx` and `$1900-$27xx`. In the scenarios of
 the tour it executes 1895 distinct instructions, plus 32 in the chip's own
 boot ROM at `$FFC0`, which is not ours and does not need translating. Of the
-49 addresses that are called as a routine, **38 are translated**; the other
-11 are the work that remains. The 36 addresses that are jumped to are
+49 addresses that are called as a routine, **48 are translated**; what
+remains is `$07CD`, the driver's own main loop. The 36 addresses that are jumped to are
 nearly all labels inside routines that are already done.
 
 Echo and pitch modulation are provably never switched on, and noise only on
@@ -79,12 +79,33 @@ and each piece ends by handing the chip the next address.
 `spc_func_register_part()` keeps the pieces together under the address the
 routine starts at, so `SNESRECOMP_SPC_ONLY` still names one routine.
 
+The same rule reaches one step further, through calls. `spc_call()` runs a
+callee to completion inside one instruction of the chip, which is right for
+a callee that only touches memory -- but `$0E9F`, the upload handshake,
+spins on `$00F4` until the main processor puts `$CC` there. Called that way
+it waits forever, because the wait and the writing that would end it are now
+inside the same instruction. It hung the driver outright: the music scenario
+ran until it had written 3.5 GB of samples.
+
+For such a call, `spc_call_handover()` does what the CALL does and then
+stops -- the two pushes, and the callee's address handed back to the chip,
+which goes there as its next instruction. The address the callee returns to
+then has to be a piece of its own, or left to the chip.
+
+The ports are touched in only two places in the whole driver: `$063B`, which
+is registered in six pieces, and `$0E9F`, which is reached by handover and
+left to the chip. A third, the write at `$07D3`, sits in `$07CD` and will
+need the same care.
+
 ## Checking a batch
 
 1. `ext/snesrecomp/tools/disasm_spc700.py` reads the routine out of the
    memory dump. `--verify` walks it from every address the chip really
    executed and catches a wrong instruction length at once.
-2. The cost of each instruction comes from `SNESRECOMP_SPC_CYCLES`.
+2. The cost of each instruction comes from `SNESRECOMP_SPC_CYCLES`. Mind
+   that this is one measuring run: an address missing from it was not
+   executed *then*, which is not the same as never. `$0764` was marked that
+   way and the chip arrives there three times in the music scenario.
 3. `tools/audio_capture.py <scenario> <out.raw>` records the samples the
    chip makes during one scenario, and `tools/audio_check.py` holds that
    recording against the one from before.
@@ -96,7 +117,7 @@ The five scenarios used as the oracle are `music`, `letters`, `gnat`,
 
 Identical sound only proves something about code that ran, so
 `SNESRECOMP_SPC_FUNCS` is read along with it: it counts every translated
-routine over a run. Of the 45 registered entry points, 44 are reached by at
+routine over a run. Of the 69 registered entry points, nearly all are reached by at
 least one of the five scenarios, several hundreds of thousands of times.
 The exception is `$0933`, which is only ever called from a path that none
 of them take -- its code does run, but as part of `$0931`, which walks into
