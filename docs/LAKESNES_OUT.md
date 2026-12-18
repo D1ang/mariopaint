@@ -22,7 +22,7 @@ controllers and mixer:
 |---|---|---|---|
 | `spc.c` | 1738 | the sound chip's processor | driver translated routine by routine, 38 of 49 |
 | `snes.c` | 594 | the machine: bus, cycle and line timing, interrupts, the catch-up between the two processors | to write |
-| `statehandler.c` | 258 | writing the machine's state out | to write, byte for byte |
+| `statehandler.c` | 258 | writing the machine's state out | to write |
 | `apu.c` | 228 | the sound chip's shell: three timers, four ports, the clock | to write |
 | ~~`cart.c`~~ | ~~368~~ | the mapper, for every cartridge type there is | **replaced** by `src/cart_native.c` |
 | ~~`snes_other.c`~~ | ~~346~~ | loading a rom, the input setters, the state calls | **replaced** by `src/rom_native.c` |
@@ -62,12 +62,29 @@ goes only when the whole driver is translated, which is what
 `docs/SOUND_DRIVER.md` tracks.
 
 **The machine in between.** `apu.c` is small and well understood by now --
-three timers, four ports and a clock. `statehandler.c` has to keep writing
-exactly the bytes it writes today, because netplay hands a state to the
-other side and the harness that checks translated routines against the chip
-saves one before every routine it tries. `snes.c` is the delicate one: the
-line and frame timing, and the catch-up between the two processors that the
-boundary rule in `docs/SOUND_DRIVER.md` depends on.
+three timers, four ports and a clock. `statehandler.c` has one real
+requirement: F5 and F8 write a state to `smk_state.sav` and read it back, so
+a state saved by one build has to load in the next. Within a single run it
+is also what the harness that checks translated routines against the chip
+leans on -- it saves a state before every routine it tries. `snes.c` is the
+delicate one: the line and frame timing, and the catch-up between the two
+processors that the boundary rule in `docs/SOUND_DRIVER.md` depends on.
+
+## Netplay
+
+Gone, along with it. `mp_session.c` and its header were 368 lines of
+lockstep play over TCP, and the only thing that could start a session was
+the Multiplayer menu -- which this game never showed, because `main.c` has
+always declared one player and no multiplayer, and which went entirely when
+the menu bar did. With the session unreachable, everything hanging off it
+was dead too: the per-frame input exchange, the state blob the host sends a
+joining client, the WRAM checksum for spotting the two sides drifting apart,
+the Multiplayer window, and the socket library the build linked on Windows
+for it. 476 lines in all.
+
+The save states themselves stay. They are not netplay: F5 and F8 write and
+read `smk_state.sav`, and the harness uses them to put the machine back as
+it was between checks.
 
 ## What this step was checked against
 
