@@ -21,7 +21,7 @@ controllers and mixer:
 | file | lines | what it is | state |
 |---|---|---|---|
 | `spc.c` | 1738 | the sound chip's processor | driver translated routine by routine, 38 of 49 |
-| `snes.c` | 594 | the machine: bus, cycle and line timing, interrupts, the catch-up between the two processors | to write |
+| ~~`snes.c`~~ | ~~594~~ | the machine: bus, cycle and line timing, interrupts, the catch-up between the two processors | **replaced** by `src/machine_native.c` |
 | ~~`statehandler.c`~~ | ~~258~~ | writing the machine's state out | **replaced** by `src/state_native.c` |
 | ~~`apu.c`~~ | ~~228~~ | the sound chip's shell: three timers, four ports, the clock | **replaced** by `src/apu_native.c` |
 | ~~`cart.c`~~ | ~~368~~ | the mapper, for every cartridge type there is | **replaced** by `src/cart_native.c` |
@@ -129,3 +129,12 @@ Both builds, differing only in the switch:
 - The five sound scenarios unchanged.
 - The program is 100464 bytes smaller, and of the 101 functions of the two
   coprocessors exactly one is left: the refusal.
+
+## What the rest was checked against
+
+Every replacement after the cartridge was held against the same two oracles,
+and at the end the two builds differing in all five switches were compared
+over sixteen scenarios chosen across the program -- the demo, the mode
+changes, the boss fight, the animation paths, the music scroll, the stamp
+effects, the fills, the text, the saved games: **312 of 312 screenshots the
+same**, and the five sound scenarios unchanged throughout.
