@@ -15,8 +15,28 @@ chip's memory after boot (`SNESRECOMP_ARAM_DUMP` writes a dump).
 The driver occupies `$0500-$14xx` and `$1900-$27xx`. In the scenarios of
 the tour it executes 1895 distinct instructions, plus 32 in the chip's own
 boot ROM at `$FFC0`, which is not ours and does not need translating. Of the
-49 addresses that are called as a routine, **48 are translated**; what
-remains is `$07CD`, the driver's own main loop. The 36 addresses that are jumped to are
+49 addresses that are called as a routine, **all 49 are translated**.
+
+That is not the same as the driver being translated, and counting call
+targets turned out to be the wrong measure. `SNESRECOMP_SPC_LEFT` writes
+every address the chip still runs itself, and over the five scenarios that
+is **856 addresses of the driver and 42 million instructions**. The reason
+is simple in hindsight: the driver's main loop is not *called* by anything,
+so it never appeared in that count at all.
+
+Where the work actually is:
+
+| region | addresses | instructions | what it is |
+|---|---|---|---|
+| `$0500-$060F` | 119 | 39,875,811 | the main loop -- 95% of everything left |
+| `$0E9F-$0FFF` | 156 | 1,949,928 | the upload handshake and what sits around it |
+| `$2442-$2542` | 119 | 76,716 | |
+| `$11FE-$1300` | 102 | 38,391 | |
+| `$222E-$23FE` | 166 | 1,126 | |
+| the rest | 194 | ~16,000 | |
+
+(`$FFC0-$FFFB`, 32 more addresses, is the chip's own boot rom and is not
+ours to translate.) The 36 addresses that are jumped to are
 nearly all labels inside routines that are already done.
 
 Echo and pitch modulation are provably never switched on, and noise only on
