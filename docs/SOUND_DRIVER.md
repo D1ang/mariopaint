@@ -117,6 +117,44 @@ is registered in six pieces, and `$0E9F`, which is reached by handover and
 left to the chip. A third, the write at `$07D3`, sits in `$07CD` and will
 need the same care.
 
+## Where this stops: the main loop
+
+The main loop is translated as far as `$0500` and `$0544`, and three more
+pieces of it -- `$054A`, `$0568` and `$0577` -- are written and left
+unregistered. Not because they are wrong. `$0568` is nine instructions with
+no branches; it was traced against the chip at every arrival and leaves the
+same registers, the same carry, zero and sign, the same stack pointer and
+the same memory, and `SNESRECOMP_SPC_SPEND` measured it at exactly 29
+cycles a call over 23579 calls -- the chip's own figure. Registering it
+nonetheless moves the sound, by about 14 chip cycles.
+
+The reason is not in the code, and it was measured rather than argued.
+`apu_runCycles()` hands the two processors their turns between instructions
+of the chip. Nine instructions translated into one routine is one turn
+where the chip had nine. Cut the very same C into nine pieces of one
+instruction each and the sound comes back bit for bit; leave it as one
+routine and it does not.
+
+So the boundary rule has a third face. It is not only a wait on the other
+processor that needs the chip's own boundaries ($063B), and not only a call
+to such a wait ($0E9F through $0764). In the loop that runs every tick,
+where the handshake at $063B sits in the same round, the boundaries carry
+the timing themselves.
+
+What that leaves is a choice about the project rather than about these
+three routines:
+
+- leave the main loop to the chip, and keep `spc.c`;
+- translate it and accept a shift of about 14 chip cycles -- a sub-sample
+  offset, 0.36% on average, with the port traffic byte for byte the same
+  and no note changed -- which means the sample stream is no longer the
+  judge for this part;
+- register it one instruction at a time, which is exact and removes the
+  interpreter, and is also an interpreter written out by hand.
+
+Until that is settled the three sit in `spc_driver.c`, translated, with the
+measurement beside them.
+
 ## Checking a batch
 
 1. `ext/snesrecomp/tools/disasm_spc700.py` reads the routine out of the
@@ -167,4 +205,6 @@ else.
 | `SNESRECOMP_SPC_ONLY` | register only these routines |
 | `SNESRECOMP_SPC_WHEN` | `<pc>:<file>` -- the clock and registers at one address, translated or not |
 | `SNESRECOMP_APU_PORTS` | every answer the chip puts on a port, with the clock beside it |
+| `SNESRECOMP_SPC_LEFT` | every address the chip still runs itself, and how often |
+| `SNESRECOMP_SPC_SPEND` | how many cycles each translated routine has spent in all |
 | `SNESRECOMP_AUDIO_DUMP` | the samples themselves |
